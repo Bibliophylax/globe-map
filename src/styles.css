@@ -1,0 +1,82 @@
+:root {
+  --space: #15110c;
+  --ink: #f1e6cc;
+  --ink-dim: #a99a7c;
+  --accent: #d9a441;
+  --accent-ink: #231705;
+  --panel: rgba(24, 18, 11, 0.8);
+  --panel-line: rgba(241, 230, 204, 0.18);
+  color-scheme: dark;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; background: var(--space); color: var(--ink); }
+
+.stage { position: fixed; inset: 0; overflow: hidden; }
+
+/* The layers are only containers: they must not swallow the mouse. */
+.layer { position: absolute; inset: 0; pointer-events: none; }
+.map-host { width: 100%; height: 100%; pointer-events: auto; }
+.flat-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.flat-canvas:active { cursor: grabbing; }
+
+/* Controls */
+.panel {
+  position: absolute; z-index: 5; background: var(--panel); border: 1px solid var(--panel-line);
+  border-radius: 10px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.modes {
+  bottom: max(26px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  display: flex; padding: 3px; gap: 2px;
+}
+.modes button {
+  font: inherit; font-size: 14px; color: var(--ink); background: transparent; border: 0;
+  padding: 8px 16px; border-radius: 7px; cursor: pointer; min-height: 36px;
+}
+.modes button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); }
+.modes button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.modes button:disabled { opacity: 0.6; cursor: progress; }
+
+/* Data layer switch: a square in the top-left corner */
+.layer-switches {
+  position: absolute; z-index: 5; top: max(14px, env(safe-area-inset-top)); left: 14px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.layer-switch {
+  position: relative; width: 104px; height: 104px; padding: 12px 10px 10px;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+  font: inherit; color: var(--ink-dim); text-align: left; cursor: pointer;
+  background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px;
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.layer-switch:hover { border-color: rgba(241, 230, 204, 0.4); }
+.layer-switch[aria-checked='true'] { color: var(--ink); border-color: var(--accent); }
+.swatch { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 34px; height: 34px; }
+.swatch i { background: rgba(241, 230, 204, 0.18); border-radius: 3px; transition: background 0.2s; }
+.switch-label { font-size: 13px; line-height: 1.2; font-weight: 600; }
+.knob {
+  position: absolute; top: 12px; right: 10px; width: 26px; height: 14px; border-radius: 7px;
+  background: rgba(241, 230, 204, 0.2); transition: background 0.2s;
+}
+.knob::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--ink); transition: transform 0.2s;
+}
+.layer-switch[aria-checked='true'] .knob { background: var(--accent); }
+.layer-switch[aria-checked='true'] .knob::after { transform: translateX(12px); background: var(--accent-ink); }
+.layer-switch:focus-visible, .modes button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.credit {
+  position: absolute; left: 14px; bottom: 8px; margin: 0; max-width: 60vw;
+  font-size: 11px; color: var(--ink-dim); z-index: 4; pointer-events: none;
+}
+.maplibregl-ctrl-attrib { font-size: 11px; }
+
+@media (max-width: 560px) {
+  .credit { display: none; }
+  .layer-switch { width: 92px; height: 92px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swatch i, .knob, .knob::after { transition: none; }
+}
