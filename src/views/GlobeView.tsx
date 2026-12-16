@@ -34,6 +34,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
 
   useEffect(() => {
     const el = host.current!;
+    skinById(props.current.skin).load();   // fetch the skin's data while the map and the era earth load
     const map = new maplibregl.Map({
       container: el, style: STYLE, center: C.center,
       zoom: fitZoom({ w: el.clientWidth, h: el.clientHeight }, C.center[1]),
@@ -58,6 +59,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
     const skinsAdded = new Set<SkinId>();
     /** Every skin the same way: once the earth is in (skins sit around it), fetch the skin's data the first time it is shown, add its layers. */
     const addSkin = (id: SkinId) => {
+      skinById(id).load();   // start the download at once, in parallel with the era earth
       if (!earthReady || skinsAdded.has(id)) return;
       skinsAdded.add(id);
       skinById(id).load().then(() => { if (mapRef.current === map) skinById(id).addToGlobe(map, () => apply.current()); apply.current(); });
