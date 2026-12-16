@@ -26,6 +26,7 @@ Shadow libraries and piracy link sites (Anna's Archive, Library Genesis, Sci-Hub
 | harvest_method | Recommended route in the order bulk dump, API/protocol, sitemap, HTML last |
 | incremental_strategy | type: cursor / from-date / dump-diff / etag / manifest-diff / none, with details |
 | place_time_fields | Geo and time data the source exposes for the globe |
+| file_delivery | Optional. `https`, `cors`, `frameable`, `disposition` (inline/attachment), `formats`, `checked_at`, `sample_url`: how the holder serves files to browsers. `null` = not yet checked. Filled by the weekly delivery check (backlog ticket 13); decides how the site's Read / Download buttons behave (ADR 0003) |
 | firecrawl_ok | true only if ToS and robots allow automated access AND no API or dump exists. Otherwise false, with `firecrawl_reason` |
 | legal_status | pending-review / approved / needs-agreement / rejected |
 | priority | P1 / P2 / P3 (below) |
