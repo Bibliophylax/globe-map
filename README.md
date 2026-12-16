@@ -26,25 +26,46 @@ npm run preview
 
 ```
 src/
-  config.ts            timings, globe limits, central meridian
-  skin/medieval.ts     THE skin: parchment palette + MapLibre vector style (globe) - the D3 map uses the same palette
-  App.tsx              mode controller: runs the globe <-> map transition
-  views/
-    GlobeView.tsx      MapLibre globe (mouse: drag to turn, wheel / double-click to zoom)
-    FlatView.tsx       D3 canvas, Equal Earth (mouse: drag to turn the map, wheel to zoom, drag up/down when zoomed)
-    Controls.tsx       view switch (bottom) and data-layer switches (top left)
-  geo/
-    globeModel.ts      D3 model of MapLibre's globe camera (radius, perspective, horizon)
-    morph.ts           one d3 projection that blends globe -> Equal Earth (t = 0..1)
-    flat.ts            Equal Earth + drag-to-turn
-    world.ts           loads world-atlas TopoJSON
-  layers/
-    types.ts           DataLayer interface
-    languageFamilies.ts  first data layer
-    index.ts           registry (LAYERS)
-  data/language-families.json   generated, see below
-scripts/build_language_families.py   regenerates the data file
+  lib.ts              constants, shared types, animate(), year formatting
+  geo.ts              globe camera model, Equal Earth, globe->map morph, world data (50 m / 110 m)
+  skin.ts             skins (parchment / satellite): palette + MapLibre style layers tagged per skin
+  imagery.ts          satellite imagery reprojected into Equal Earth (so the map wears the same skin as the globe)
+  App.tsx             state + the globe <-> map transition; one data layer at a time
+  views/              GlobeView (MapLibre) · FlatView (d3 canvas) · Controls · Dock · TimeDock · Timeline · Bars
+  layers/             DataLayer interface + registry (index.ts), languageFamilies.ts, politicalPowers.ts
+  data/               language-families.json, political.json (generated), events.ts (curated milestones)
+scripts/              build_language_families.py, build_political.py, qgis_to_layer.py
 ```
+
+**Political powers** uses [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (Seshat Global History
+Databank): about 12.9k dated polity polygons, 3400 BC - 2024 AD, each valid between `FromYear` and `ToYear`.
+`scripts/build_political.py` simplifies and delta-encodes them into `political.json` (8.5 MB, ~2 MB gzipped).
+Check the Cliopatria repository for its licence and citation requirements before publishing.
+The timeline drives a year filter (MapLibre `setFilter` on the globe, a per-frame filter on the map).
+Add milestones in `data/events.ts`.
+
+Skins: globe = Esri imagery or the parchment vector style. The world map uses the same: Esri imagery
+reprojected into Equal Earth (satellite) or the parchment palette (while morphing it shows matching vector colours).
+
+Labels (both layers): bold capitals tracked out to span the territory's widest horizontal chord (`scripts/geo_labels.py`), sized from
+the territory, so they scale with the map instead of staying a fixed size. While a data layer is on, the basemap is dimmed and
+modern country names, city names and borders are hidden (seas, continents and geography stay). Palette: `scripts/geo_labels.py`.
+
+**Physical features** (`layers/physicalFeatures.ts`, `layers/earth.ts`, `scripts/build_earth.py`): the changing Earth itself, 118,000 BC - AD 2024,
+on a blank skin (the basemap is hidden): sea, land exposed by lower sea level, vegetation and ice. 68 eras, 2 ka steps before 12,000 BC and 1 ka
+after, one small file each in `src/data/earth/`, fetched as the timeline reaches them. Sources: ICE-6G_C (VM5a) 10' topography and ice, 0-26 ka
+(PMIP4 page `data:ice_ice6g_c`, files `I6_C.VM5a_10min.<ka>.nc`); Beyer et al. 2020 biomes, land-sea mask and ice, 120 ka-present (figshare 12293345).
+Older than 26 ka the coast is modern bathymetry cut at a sea level read off Beyer's land-sea mask (calibrated against ICE-6G) - approximate.
+Vegetation is 0.5 deg model output, smoothed. Deserts, mountain ranges, rivers and lakes as outlines were removed until a reliable time-aware source exists.
+
+**Parchment skin** (`layers/decor.ts`, `scripts/build_decor.py`): hand-drawn look from Natural Earth 10m land and lakes (lightly simplified, then softened
+with Chaikin corner cutting), brown mountain hats and wave strokes. Mountains are chains of connected hats ^^^ along lattice rows: every run of rough ground (local relief from ICE-6G 0 ka
+topography) becomes one chain, so bigger clusters get longer chains, each hat as tall as the land under it; the lattice gets finer in four steps as you zoom in.
+It sits over the vector basemap, so no streets, towns or modern borders show. On the changing earth (Physical features) the era's own land is used and
+the waves are hidden. The era polygons (ice, vegetation, exposed shelf) are smoothed in `build_earth.py`, vegetation is clipped exactly to the coast, and all are drawn without outlines at 95% opacity.
+
+Dock: clicking a coloured area opens the dock with the layer's `info(name, year)`. New layers only implement
+`DataLayer` and get the dock (and, with `time` + `summary`, the timeline and time dock) for free.
 
 ### Navigation
 
@@ -95,3 +116,8 @@ Knobs at the top of the script: `MIN_LANGS`, the reach formula, `CELL`, the pigm
 - Different skin: change `PALETTE` and `MEDIEVAL_STYLE` in `skin/medieval.ts` (one place, both views).
 - More detail on the flat map: switch `world.ts` to `countries-50m.json`.
 - Pacific-centred map: set `CENTRAL_MERIDIAN` (e.g. 150).
+
+
+After `build_earth.py` / `build_decor.py`, run `node scripts/fixwind.mjs src/data/decor.json src/data/earth/*.json`: d3 fills a wrongly wound polygon as the whole sphere minus it (this flips Antarctica etc.).
+
+Landform names and areas: `ICE6G=... BEYER=... python scripts/build_landforms.py` (names in src/data/landforms.ts, areas derived from the Beyer biomes and the relief mask), then fixwind on landforms.json.

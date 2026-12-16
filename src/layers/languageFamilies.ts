@@ -1,34 +1,24 @@
+import { geoContains } from 'd3';
 import type { Feature, FeatureCollection, MultiPolygon, Point } from 'geojson';
 import dataUrl from '../data/language-families.json?url';
-import { PALETTE } from '../skin/medieval';
-import type { DataLayer } from './types';
+import type { DataLayer } from './index';
+import { darken, drawRegionLabels, labelLayout, labelStyle } from './labels';
 
-interface AreaProps {
-  name: string;
-  color: string;
-  languages: number;
-  rank: number;
-}
-interface LabelProps {
-  name: string;
-  size: number;
-  area: number;
-}
+interface Fam { languages: number; km2: number; genera: [string, number][]; macro: Record<string, number>; examples: string[] }
+type Areas<P> = FeatureCollection<MultiPolygon, P>;
 interface Data {
-  areas: FeatureCollection<MultiPolygon, AreaProps>;
-  /** Coarse copy: cheap to draw while morphing and at world-view zoom. */
-  areasLow: FeatureCollection<MultiPolygon, Pick<AreaProps, 'name' | 'color'>>;
-  labels: FeatureCollection<Point, LabelProps>;
+  areas: Areas<{ name: string; color: string; edge?: string }>;
+  areasLow: Areas<{ name: string; color: string; edge?: string }>; // coarse copy: cheap while morphing / at world zoom
+  labels: FeatureCollection<Point, { name: string; area: number; w: number; h: number; text?: string; s0?: number }>;
+  info?: Record<string, Fam>;
 }
 
-const SRC_AREAS = 'language-areas';
-const SRC_LABELS = 'language-labels';
-const LAYER_IDS = ['language-fill', 'language-line', 'language-names'] as const;
-const FILL_OPACITY = 0.6;
-
+const [FILL, LINE, SEL, NAMES] = ['language-fill', 'language-line', 'language-selected', 'language-names'];
+const zoomInterp = (...s: unknown[]) => ['interpolate', ['linear'], ['zoom'], ...s] as never;
 let data: Data | null = null;
 let loading: Promise<void> | null = null;
-let labelsBySize: Feature<Point, LabelProps>[] = [];
+type LabelF = Feature<Point, Data['labels']['features'][0]['properties']>;
+let labels: LabelF[] = [];
 
 export const languageFamilies: DataLayer = {
   id: 'language-families',
@@ -36,136 +26,84 @@ export const languageFamilies: DataLayer = {
   swatch: ['#c8452c', '#2f56a6', '#e0a425', '#2a9d8f'],
   attribution: 'Language locations: WALS Online (CC BY 4.0)',
 
-  load() {
-    loading ??= fetch(dataUrl)
-      .then((r) => r.json() as Promise<Data>)
-      .then((d) => {
-        data = d;
-        labelsBySize = [...d.labels.features].sort((a, b) => b.properties.area - a.properties.area);
-      });
-    return loading;
+  load: () =>
+    (loading ??= fetch(dataUrl).then((r) => r.json()).then((d: Data) => {
+      data = d;
+      for (const f of [...d.areas.features, ...d.areasLow.features]) f.properties.edge = darken(f.properties.color);
+      const styled: LabelF[] = [];
+      for (const f of d.labels.features) {
+        const [lon, lat] = f.geometry.coordinates, st = labelStyle(f.properties.name, f.properties.w, f.properties.h, lat);
+        if (st) styled.push({ ...f, properties: { ...f.properties, ...st, lon, lat } as never });
+      }
+      d.labels.features = styled;
+      labels = styled.sort((a, b) => b.properties.area - a.properties.area);
+    })),
+
+  addToGlobe(map, pick) {
+    if (!data || map.getSource('language-areas')) return;
+    map.addSource('language-areas', { type: 'geojson', data: data.areas });
+    map.addSource('language-labels', { type: 'geojson', data: data.labels });
+    const before = map.getStyle().layers.find((l) => l.type === 'symbol')?.id; // under basemap labels, first claim on label space
+    const hide = { visibility: 'none' } as const;
+    map.addLayer({ id: FILL, type: 'fill', source: 'language-areas', layout: hide, paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.72 } }, before);
+    map.addLayer({ id: LINE, type: 'line', source: 'language-areas', layout: hide, paint: { 'line-color': ['get', 'edge'], 'line-opacity': 0.95, 'line-width': zoomInterp(1, 0.7, 8, 1.8) } }, before);
+    map.addLayer({ id: SEL, type: 'line', source: 'language-areas', layout: hide, filter: ['==', ['get', 'name'], ''], paint: { 'line-color': '#fff', 'line-width': 3 } }, before);
+    map.addLayer({ id: NAMES, type: 'symbol', source: 'language-labels', layout: { ...hide, ...labelLayout() }, paint: { 'text-color': '#000', 'text-halo-width': 0 } }, before);
+
+    map.on('click', FILL, (e) => pick(e.features?.[0]?.properties?.name ?? null));
+    map.on('click', (e) => {
+      if (map.getLayoutProperty(FILL, 'visibility') === 'visible' && !map.queryRenderedFeatures(e.point, { layers: [FILL] }).length) pick(null);
+    });
+    map.on('mousemove', FILL, () => (map.getCanvas().style.cursor = 'pointer'));
+    map.on('mouseleave', FILL, () => (map.getCanvas().style.cursor = ''));
   },
 
-  addToGlobe(map) {
-    if (!data || map.getSource(SRC_AREAS)) return;
-    map.addSource(SRC_AREAS, { type: 'geojson', data: data.areas });
-    map.addSource(SRC_LABELS, { type: 'geojson', data: data.labels });
-    // Sit under the basemap's own labels, but claim label space before them.
-    const before = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
-    const hidden = { visibility: 'none' } as const;
-    map.addLayer(
-      {
-        id: LAYER_IDS[0],
-        type: 'fill',
-        source: SRC_AREAS,
-        layout: hidden,
-        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': FILL_OPACITY },
-      },
-      before,
-    );
-    map.addLayer(
-      {
-        id: LAYER_IDS[1],
-        type: 'line',
-        source: SRC_AREAS,
-        layout: hidden,
-        paint: {
-          'line-color': PALETTE.ink,
-          'line-opacity': 0.4,
-          'line-width': ['interpolate', ['linear'], ['zoom'], 1, 0.4, 8, 1.2],
-        },
-      },
-      before,
-    );
-    map.addLayer(
-      {
-        id: LAYER_IDS[2],
-        type: 'symbol',
-        source: SRC_LABELS,
-        layout: {
-          ...hidden,
-          'text-field': ['get', 'name'],
-          'text-font': ['Noto Sans Italic'],
-          'text-size': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            1,
-            ['*', ['get', 'size'], 0.8],
-            7,
-            ['*', ['get', 'size'], 1.3],
-          ],
-          'text-letter-spacing': 0.05,
-          'text-max-width': 7,
-          'symbol-sort-key': ['*', ['get', 'area'], -1],
-          'text-padding': 3,
-        },
-        paint: {
-          'text-color': '#24160a',
-          'text-halo-color': PALETTE.halo,
-          'text-halo-width': 1.8,
-        },
-      },
-      before,
-    );
+  setGlobe(map, { on, palette: p, selected }) {
+    for (const id of [FILL, LINE, SEL, NAMES]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    if (!map.getLayer(FILL)) return;
+    const sel = selected ?? '';
+    map.setPaintProperty(FILL, 'fill-opacity', ['case', ['==', ['get', 'name'], sel], 0.92, selected ? 0.35 : 0.72]);
+    map.setPaintProperty(SEL, 'line-color', p.text);
+    map.setFilter(SEL, ['==', ['get', 'name'], sel]);
+    map.setPaintProperty(NAMES, 'text-color', p.text);
   },
 
-  setGlobeVisible(map, visible) {
-    for (const id of LAYER_IDS) {
-      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
-    }
-  },
-
-  drawFlat({ ctx, path, projection, size, settled, k }) {
+  drawFlat({ ctx, path, projection, size, settled, k, palette: p, selected, boxes }) {
     if (!data) return;
-    const precision = projection.precision();
-    if (!settled) projection.precision(1.2); // cheaper frames while morphing
-
+    const prec = projection.precision();
+    if (!settled) projection.precision(1.2);
     const areas = !settled || k < 2.2 ? data.areasLow : data.areas;
     ctx.save();
-    ctx.globalAlpha = FILL_OPACITY;
     for (const f of areas.features) {
-      ctx.beginPath();
-      path(f);
-      ctx.fillStyle = f.properties.color;
-      ctx.fill();
+      ctx.globalAlpha = f.properties.name === selected ? 0.92 : selected ? 0.35 : 0.72;
+      ctx.beginPath(); path(f); ctx.fillStyle = f.properties.color; ctx.fill();
     }
-    ctx.globalAlpha = 0.4;
-    ctx.strokeStyle = PALETTE.ink;
-    ctx.lineWidth = 0.6;
-    ctx.beginPath();
-    for (const f of areas.features) path(f);
-    ctx.stroke();
+    ctx.globalAlpha = 0.95; ctx.lineWidth = 1.1;
+    for (const f of areas.features) { ctx.beginPath(); path(f); ctx.strokeStyle = f.properties.edge ?? p.ink; ctx.stroke(); }
+    const sf = selected && areas.features.find((f) => f.properties.name === selected);
+    if (sf) { ctx.globalAlpha = 1; ctx.strokeStyle = p.text; ctx.lineWidth = 3; ctx.beginPath(); path(sf); ctx.stroke(); }
     ctx.restore();
+    projection.precision(prec);
+    if (settled) drawRegionLabels(ctx, labels.map((f) => ({ ...f.properties, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] })), projection, size, p, boxes);
+  },
 
-    if (!settled) {
-      projection.precision(precision);
-      return;
-    }
-    projection.precision(precision);
+  pick: (lon, lat) => data?.areas.features.find((f) => geoContains(f, [lon, lat]))?.properties.name ?? null,
 
-    // Names: biggest territories first, skip anything that would overlap.
-    const scale = 0.85 + 0.17 * Math.log2(k);
-    const boxes: [number, number, number, number][] = [];
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    for (const f of labelsBySize) {
-      const xy = projection(f.geometry.coordinates as [number, number]);
-      if (!xy || xy[0] < -40 || xy[1] < -20 || xy[0] > size.w + 40 || xy[1] > size.h + 20) continue;
-      const px = f.properties.size * scale;
-      ctx.font = `italic ${px.toFixed(1)}px system-ui, 'Segoe UI', sans-serif`;
-      const w = ctx.measureText(f.properties.name).width;
-      const box: [number, number, number, number] = [xy[0] - w / 2 - 3, xy[1] - px / 2 - 2, xy[0] + w / 2 + 3, xy[1] + px / 2 + 2];
-      if (boxes.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      boxes.push(box);
-      ctx.lineWidth = 3.4;
-      ctx.strokeStyle = PALETTE.halo;
-      ctx.strokeText(f.properties.name, xy[0], xy[1]);
-      ctx.fillStyle = '#24160a';
-      ctx.fillText(f.properties.name, xy[0], xy[1]);
-    }
-    ctx.restore();
+  info(name) {
+    const f = data?.info?.[name];
+    const color = data?.areas.features.find((x) => x.properties.name === name)?.properties.color ?? '#999';
+    if (!f) return { title: name, color, facts: [] };
+    return {
+      title: name, color,
+      facts: [
+        ['Languages sampled', String(f.languages)],
+        ['Branches', String(f.genera.length)],
+        ['Approx. area', `${(f.km2 / 1e6).toFixed(1)} million km²`],
+        ['Regions', Object.entries(f.macro).map(([k, v]) => `${k} ${v}`).join(' · ')],
+      ],
+      bars: { title: 'Languages per branch', rows: f.genera },
+      chips: { title: 'Examples', items: f.examples },
+      note: 'Traditional range, estimated from the locations of sampled languages (WALS). Not current speaker numbers.',
+    };
   },
 };

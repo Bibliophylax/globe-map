@@ -12,8 +12,8 @@ Usage (from repo root, after `npm install`):
     pip install numpy scipy shapely rasterio
     python scripts/build_language_families.py
 """
-import csv, io, json, math, os, urllib.request
-from collections import defaultdict
+import csv, io, json, math, os, sys, urllib.request
+from collections import Counter, defaultdict
 
 import numpy as np
 import rasterio.features
@@ -23,19 +23,20 @@ from scipy.spatial import cKDTree
 import shapely
 from shapely.geometry import MultiPolygon, Point, Polygon, mapping, shape
 from shapely.geometry.polygon import orient
-from shapely.ops import polylabel, unary_union
+from shapely.ops import unary_union
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from geo_labels import PALETTE as _P, chord
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WALS_URL = "https://raw.githubusercontent.com/cldf-datasets/wals/master/cldf/languages.csv"
 OUT = os.path.join(ROOT, "src/data/language-families.json")
 
-CELL = 0.25
+CELL = 0.125
 LOW_TOLERANCE = 0.4              # coarse copy used while the globe morphs and at world-view zoom
 MIN_LANGS = 5                      # show families sampled with at least this many languages
 KEEP_SMALL = {"Japonic", "Koreanic"}
 EARTH_KM = 6371.0
-PIGMENTS = ["#c8452c", "#2f56a6", "#2a9d8f", "#e0a425", "#b5456b", "#6a8f3b",
-            "#6b4c9a", "#a0522d", "#1f6f8b", "#8c8a2f", "#5b6b7a", "#d27d2d"]
+PIGMENTS = _P[:12]
 
 # --- WALS cleanup -------------------------------------------------------------------
 def family_of(r):
@@ -62,7 +63,7 @@ def load_wals():
             continue
         fam = family_of(r)
         if fam:
-            pts.append((fam, float(r["Longitude"]), float(r["Latitude"])))
+            pts.append((fam, float(r["Longitude"]), float(r["Latitude"]), r["Name"], r["Genus"], r["Macroarea"]))
     return pts
 
 # --- land ---------------------------------------------------------------------------
@@ -83,7 +84,7 @@ def unit(lon, lat):
 def main():
     pts = load_wals()
     count = defaultdict(int)
-    for f, _, _ in pts:
+    for f, *_ in pts:
         count[f] += 1
     fams = sorted(count)
     fid = {f: i for i, f in enumerate(fams)}
@@ -129,7 +130,7 @@ def main():
 
     keep = [f for f in fams if count[f] >= MIN_LANGS or f in KEEP_SMALL]
     pts_by_fam = defaultdict(list)
-    for f, lo, la in pts:
+    for f, lo, la, *_ in pts:
         pts_by_fam[f].append(Point(lo, la))
 
     land_s = land.simplify(0.01)
@@ -138,7 +139,7 @@ def main():
         parts = shapes.get(fid[f], [])
         if not parts:
             continue
-        g = unary_union(parts).simplify(0.15, preserve_topology=True)
+        g = unary_union(parts).simplify(0.07, preserve_topology=True)
         g = shapely.intersection(g, land_s)
         polys = [p for p in (g.geoms if hasattr(g, "geoms") else [g]) if isinstance(p, Polygon) and not p.is_empty]
         fp = pts_by_fam[f]
@@ -160,11 +161,20 @@ def main():
         free = [i for i in range(len(PIGMENTS)) if i not in used] or list(range(len(PIGMENTS)))
         color[n] = min(free, key=usage)          # least-used colour that no neighbour has
 
-    area_feats, low_feats, label_feats = [], [], []
+    area_feats, low_feats, label_feats, info = [], [], [], {}
     biggest = max(g.area for g in areas.values())
     for rank, n in enumerate(names):
         g = areas[n]
         polys = sorted(g.geoms, key=lambda p: -p.area)
+        rows = [q for q in pts if q[0] == n]
+        nm = sorted(q[3] for q in rows)
+        info[n] = {
+            "languages": count[n],
+            "km2": int(round(sum(q.area * 111.32 ** 2 * math.cos(math.radians(q.centroid.y)) for q in polys), -3)),
+            "genera": Counter(q[4] for q in rows if q[4]).most_common(12),
+            "macro": dict(Counter(q[5] for q in rows).most_common()),
+            "examples": nm[::max(1, len(nm) // 10)][:10],
+        }
         oriented = MultiPolygon([orient(p, sign=-1.0) for p in polys])   # clockwise exterior = d3 convention
         area_feats.append({
             "type": "Feature",
@@ -184,15 +194,14 @@ def main():
                 continue
             if p.area < 3:
                 continue
-            c = polylabel(p, tolerance=0.1)
-            if any(abs(c.x - q.x) < 15 and abs(c.y - q.y) < 15 for q in placed):
+            lx, ly, w, h = chord(p)
+            if any(abs(lx - q[0]) < 15 and abs(ly - q[1]) < 15 for q in placed):
                 continue
-            placed.append(c)
-            size = 11 + 8 * math.sqrt(min(p.area / biggest, 1))
+            placed.append((lx, ly))
             label_feats.append({
                 "type": "Feature",
-                "properties": {"name": n, "size": round(size, 1), "area": round(p.area, 1)},
-                "geometry": {"type": "Point", "coordinates": [round(c.x, 2), round(c.y, 2)]},
+                "properties": {"name": n, "area": round(p.area, 1), "w": w, "h": h},
+                "geometry": {"type": "Point", "coordinates": [lx, ly]},
             })
 
     def rnd(o):
@@ -206,6 +215,7 @@ def main():
         "areas": rnd({"type": "FeatureCollection", "features": area_feats}),
         "areasLow": rnd({"type": "FeatureCollection", "features": low_feats}),
         "labels": {"type": "FeatureCollection", "features": label_feats},
+        "info": info,
     }
     json.dump(out, open(OUT, "w"), separators=(",", ":"))
     print(len(area_feats), "families,", len(label_feats), "labels,", os.path.getsize(OUT) // 1024, "KB")

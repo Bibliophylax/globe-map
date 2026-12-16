@@ -1,110 +1,105 @@
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { DEFAULT_CENTER, DEFAULT_FOV_DEG, GLOBE_MAX_ZOOM, GLOBE_MIN_ZOOM } from '../config';
-import { fitZoom } from '../geo/globeModel';
-import type { GlobeCamera } from '../geo/types';
-import { LAYERS, type LayerState } from '../layers';
-import { cameraStore } from '../lib/camera';
-import { MEDIEVAL_STYLE } from '../skin/medieval';
+import { fitZoom } from '../geo';
+import { LAYERS, type LayerFlags } from '../layers';
+import { decor } from '../layers/decor';
+import { earth } from '../layers/earth';
+import { C, camera, type GlobeCamera } from '../lib';
+import { applySkin, paletteFor, STYLE, type SkinId } from '../skin';
+
+maplibregl.setWorkerUrl(workerUrl); // Vite dev pre-bundling moves maplibre away from its worker file
 
 export interface GlobeHandle {
   getView(): GlobeCamera;
-  jumpTo(view: Pick<GlobeCamera, 'center' | 'zoom'>): void;
-  /** Show or hide the map (hidden while the world map is on screen). */
+  jumpTo(v: Pick<GlobeCamera, 'center' | 'zoom'>): void;
   setActive(active: boolean): void;
 }
-
 interface Props {
   ref?: Ref<GlobeHandle>;
-  layers: LayerState;
+  skin: SkinId;
+  layers: LayerFlags;
+  selected: string | null;
+  year: number;
+  onPick(layer: string, name: string | null): void;
 }
 
-export function GlobeView({ ref, layers }: Props) {
+export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const layersRef = useRef(layers);
-  layersRef.current = layers;
-  const applyLayers = useRef<() => void>(() => {});
+  const props = useRef({ skin, layers, selected, year, onPick });
+  props.current = { skin, layers, selected, year, onPick };
+  const apply = useRef(() => {});
 
   useEffect(() => {
     const el = host.current!;
     const map = new maplibregl.Map({
-      container: el,
-      style: MEDIEVAL_STYLE,
-      center: DEFAULT_CENTER,
-      zoom: fitZoom({ w: el.clientWidth, h: el.clientHeight }, DEFAULT_CENTER[1]),
-      minZoom: GLOBE_MIN_ZOOM,
-      maxZoom: GLOBE_MAX_ZOOM,
-      maxPitch: 0,
-      dragRotate: false,
-      pitchWithRotate: false,
-      keyboard: false, // mouse only
-      attributionControl: false,
-      canvasContextAttributes: { antialias: true },
+      container: el, style: STYLE, center: C.center,
+      zoom: fitZoom({ w: el.clientWidth, h: el.clientHeight }, C.center[1]),
+      minZoom: C.minZoom, maxZoom: C.maxZoom, maxPitch: 0,
+      dragRotate: false, pitchWithRotate: false, keyboard: false, // mouse only
+      attributionControl: false, canvasContextAttributes: { antialias: true },
     });
     mapRef.current = map;
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
     map.on('style.load', () => map.setProjection({ type: 'globe' }));
-
-    const remember = () => {
+    map.on('move', () => {
       const c = map.getCenter();
-      let fov = DEFAULT_FOV_DEG;
-      try {
-        fov = map.getVerticalFieldOfView() || DEFAULT_FOV_DEG;
-      } catch {
-        /* keep default */
-      }
-      cameraStore.lastGlobe = { center: [c.lng, c.lat], zoom: map.getZoom(), fov };
-    };
-    map.on('move', remember);
+      let fov = C.fov;
+      try { fov = map.getVerticalFieldOfView() || C.fov; } catch { /* keep default */ }
+      camera.last = { center: [c.lng, c.lat], zoom: map.getZoom(), fov };
+    });
 
-    // Data layers: add their MapLibre layers once the style and the data are both ready.
-    const styleReady = new Promise<void>((res) => map.once('load', () => res()));
-    const ready = new Set<string>();
-    applyLayers.current = () => {
-      for (const l of LAYERS) {
-        if (ready.has(l.id)) l.setGlobeVisible(map, !!layersRef.current[l.id]);
-      }
+    let ready = false;
+    const added = new Set<string>();
+    let earthReady = false, decorReady = false;
+    apply.current = () => {
+      if (!ready) return;
+      const p = props.current;
+      const dim = LAYERS.some((l) => p.layers[l.id]);
+      applySkin(map, p.skin, dim);
+      if (earthReady) earth.setGlobe(map, { on: !!p.layers['physical-features'], palette: paletteFor(p.skin), year: p.year });
+      if (decorReady) decor.setGlobe(map, { skin: p.skin === 'parchment', sea: !p.layers['physical-features'], palette: paletteFor(p.skin) });
+      for (const l of LAYERS) if (added.has(l.id)) l.setGlobe(map, { on: !!p.layers[l.id], palette: paletteFor(p.skin), selected: p.selected, year: p.year });
     };
+    const loaded = new Promise<void>((res) => map.once('load', () => ((ready = true), res())));
     for (const l of LAYERS) {
-      Promise.all([l.load(), styleReady]).then(() => {
+      Promise.all([l.load(), loaded]).then(() => {
         if (mapRef.current !== map) return;
-        l.addToGlobe(map);
-        ready.add(l.id);
-        applyLayers.current();
+        l.addToGlobe(map, (name) => props.current.onPick(l.id, name));
+        added.add(l.id);
+        apply.current();
       });
     }
-
-    return () => {
-      map.remove();
-      mapRef.current = null;
-    };
+    loaded.then(() => apply.current());
+    earth.load().then(() => loaded.then(() => {
+      if (mapRef.current !== map) return;
+      earth.addToGlobe(map);
+      earthReady = true;
+      decor.load().then(() => { if (mapRef.current !== map) return; decor.addToGlobe(map, () => apply.current()); decorReady = true; apply.current(); });
+      apply.current();
+    }));
+    return () => { map.remove(); mapRef.current = null; };
   }, []);
 
-  useEffect(() => applyLayers.current(), [layers]);
+  useEffect(() => apply.current(), [skin, layers, selected, year]);
 
   useImperativeHandle(ref, () => ({
     getView() {
-      const map = mapRef.current;
-      if (!map) return cameraStore.lastGlobe;
-      const c = map.getCenter();
-      return { center: [c.lng, c.lat], zoom: map.getZoom(), fov: cameraStore.lastGlobe.fov };
+      const m = mapRef.current;
+      if (!m) return camera.last;
+      const c = m.getCenter();
+      return { center: [c.lng, c.lat], zoom: m.getZoom(), fov: camera.last.fov };
     },
-    jumpTo(view) {
-      mapRef.current?.jumpTo({ center: view.center, zoom: view.zoom });
-    },
+    jumpTo: (v) => void mapRef.current?.jumpTo({ center: v.center, zoom: v.zoom }),
     setActive(a) {
       if (wrap.current) wrap.current.style.visibility = a ? 'visible' : 'hidden';
       if (a) mapRef.current?.resize();
     },
   }));
 
-  return (
-    <div ref={wrap} className="layer">
-      <div ref={host} className="map-host" />
-    </div>
-  );
+  return <div ref={wrap} className="layer"><div ref={host} className="map-host" /></div>;
 }
