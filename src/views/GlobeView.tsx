@@ -6,7 +6,7 @@ import { fitZoom } from '../geo';
 import { LAYERS, ownsEarth, type LayerFlags } from '../layers';
 import { earth } from '../layers/earth';
 import { C, camera, type GlobeCamera } from '../lib';
-import { applySkin, paletteFor, skinById, STYLE, type SkinId } from '../skins';
+import { applySkin, paletteFor, SKINS, skinById, STYLE, type SkinId } from '../skins';
 
 maplibregl.setWorkerUrl(workerUrl); // Vite dev pre-bundling moves maplibre away from its worker file
 
@@ -53,7 +53,8 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       camera.last = { center: [c.lng, c.lat], zoom: map.getZoom(), fov };
     });
 
-    let ready = false;
+    let ready = false, idle = false;
+    map.once('idle', () => { idle = true; apply.current(); });
     const added = new Set<string>();
     let earthReady = false;
     const skinsAdded = new Set<SkinId>();
@@ -68,7 +69,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       if (!ready) return;
       const p = props.current;
       const dim = LAYERS.some((l) => p.layers[l.id]), timed = ownsEarth(p.layers);
-      addSkin(p.skin);
+      for (const sk of SKINS) if (sk.id === p.skin || idle) addSkin(sk.id);   // the other skins are prepared once the first view is up, so switching is instant
       applySkin(map, p.skin, { dim, timed });
       if (earthReady) earth.setGlobe(map, { on: timed, palette: paletteFor(p.skin), year: p.year });
       for (const l of LAYERS) if (added.has(l.id)) l.setGlobe(map, { on: !!p.layers[l.id], palette: paletteFor(p.skin), selected: p.selected, year: p.year });

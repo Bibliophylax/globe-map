@@ -34,6 +34,7 @@ function loadMosaic(z: number): Promise<Mosaic> {
 
 const invert = geoEqualEarthRaw.invert!;
 const HALF_PI = Math.PI / 2, MAX_MERC = 1.4844; // 85.05 deg
+const Y_MAX = geoEqualEarthRaw(0, HALF_PI)[1];   // the map's top and bottom edge (the inverse does not reject points beyond the poles)
 
 /** For each output pixel (every `step` px): invert Equal Earth -> lon/lat -> sample the Mercator mosaic bilinearly.
  *  S, tx, ty: pixels per raw unit and translation of the Equal Earth projection on screen. */
@@ -43,6 +44,7 @@ function reproject(m: Mosaic, size: Size, S: number, tx: number, ty: number, ste
   const shift = (C.meridian * Math.PI) / 180;
   for (let j = 0; j < h; j++) {
     const Y = (ty - (j + 0.5) * step) / S;
+    if (Math.abs(Y) > Y_MAX) continue;
     for (let i = 0; i < w; i++) {
       const [lam0, phi] = invert(((i + 0.5) * step - tx) / S, Y);
       if (!(Math.abs(lam0) <= Math.PI && Math.abs(phi) <= HALF_PI)) continue; // outside the sphere

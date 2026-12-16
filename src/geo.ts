@@ -43,7 +43,7 @@ export interface ZoomState { k: number; x: number; y: number }
 export const isIdentity = (z: ZoomState) => z.k < 1.001 && Math.abs(z.x) < 0.5 && Math.abs(z.y) < 0.5;
 
 export const fitFlat = (s: Size) =>
-  geoProjection(flatRaw).fitExtent([[28, 28], [s.w - 28, s.h - 28]], { type: 'Sphere' }).scale();
+  geoProjection(flatRaw).fitExtent([[0, 0], [s.w, s.h]], { type: 'Sphere' }).scale();
 
 export const flatProjection = (s: Size, z: ZoomState): GeoProjection =>
   geoProjection(flatRaw)
