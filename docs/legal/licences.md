@@ -8,7 +8,7 @@ Status: draft v0.1 (2026-12-16). Companion to [content-policy.md](content-policy
 - **Host**: serve the full work on our website/reader.
 - **API/dumps**: redistribute the work (or full text) through our public API, bulk dumps, torrents/IPFS. Recipients may be commercial.
 - **Derivatives**: OCR text, cleaned/normalised text, translations, summaries, embeddings, search indexes, RAG answers that quote or paraphrase the work.
-- **Commercial context**: if the project ever shows ads, sells API tiers, takes sponsored placements, or is run by a for-profit entity, our own use may be "commercial" for NC purposes. Founder must decide this (open question Q1).
+- **Commercial context**: if the project ever shows ads, sells API tiers, takes sponsored placements, or is run by a for-profit entity, our own use may be "commercial" for NC purposes. Decided: non-profit, subscriptions sell tools/capacity only, never NC content ([ADR 0002](../adr/0002-non-profit-funding-and-nc-content.md)).
 
 ## 2. Content licences
 

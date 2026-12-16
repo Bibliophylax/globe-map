@@ -4,7 +4,7 @@ Phase 1 = MVP: harvest a few sources, store clean records, search them, show the
 
 | # | Ticket | Owner | Depends on | Done when |
 |---|---|---|---|---|
-| 1 | Founder decisions: commercial vs non-profit, legal entity/jurisdiction, BCE year convention, authority-match thresholds (see "Open questions" in [Phase 0 summary](../phase-0.md)) | founder + cto | – | Answers recorded as ADRs |
+| 1 | Founder decisions (non-profit decided, ADR 0002): legal entity/jurisdiction, BCE year convention, authority-match thresholds (see "Open questions" in [Phase 0 summary](../phase-0.md)) | founder + cto | – | Answers recorded as ADRs |
 | 2 | Legal sign-off of P1 sources (OpenAlex, Crossref, arXiv, Wikidata, Gutenberg, CDLI, ORACC, Wellcome, e-codices); fill the `unverified` fields; fetch and record robots.txt per host | ip-legal-crypto + harvesting-engineer | 1 | P1 rows `approved` or `rejected` with evidence |
 | 3 | CI: validate `registry/sources.yaml` and `schemas/examples/` on every PR; licensing-gate check | data-engineer + security-engineer | – | Workflow green on main, fails on a bad row |
 | 4 | Move frontend to `apps/web/`, set up npm + uv workspaces, path-filtered CI (ADR 0001) | fullstack-developer | 3 | Pages site still live after merge |

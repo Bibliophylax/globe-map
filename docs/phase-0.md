@@ -17,7 +17,7 @@ Output of the first agent-team run (cto leading; ip-legal-crypto, librarian/data
 | Phase 1 backlog | [tickets/phase-1-backlog.md](tickets/phase-1-backlog.md) | cto |
 
 ## Open questions for the founder
-1. Commercial or non-profit? Ads/paid API tiers decide whether NC-licensed content can ever be hosted (v1: NC/ND = metadata only).
+1. ~~Commercial or non-profit?~~ **Decided:** non-profit; donations plus a subscription for tools and capacity, never for NC content ([ADR 0002](adr/0002-non-profit-funding-and-nc-content.md)).
 2. Legal entity and home jurisdiction (drives DMCA agent, DSA/GDPR representatives).
 3. Works public domain in only one region: metadata-only, or host with geo-restriction?
 4. BCE years: astronomical numbering (year 0 = 1 BCE, EDTF-compatible), UI converts for display. Recommended.
