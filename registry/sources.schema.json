@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/registry/sources.schema.json",
+  "title": "Source registry entry",
+  "description": "Schema for ONE entry of the `sources:` list in registry/sources.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","name","homepage","content_types","coverage","access_methods","auth","rate_limit","metadata_licence","content_licence","tos_url","robots_notes","harvest_method","incremental_strategy","place_time_fields","firecrawl_ok","firecrawl_reason","legal_status","priority","notes","unverified","last_checked"],
+  "$defs": {
+    "urlOrNull": { "type": ["string","null"], "format": "uri" },
+    "licenceBlock": {
+      "type": "object", "additionalProperties": false,
+      "required": ["value","source_url"],
+      "properties": {
+        "value": {"type":"string","minLength":1},
+        "source_url": {"$ref":"#/$defs/urlOrNull"}
+      }
+    }
+  },
+  "properties": {
+    "id": {"type":"string","pattern":"^[a-z0-9][a-z0-9-]*$"},
+    "name": {"type":"string","minLength":1},
+    "homepage": {"type":"string","format":"uri"},
+    "content_types": {"type":"array","minItems":1,"items":{"type":"string"}},
+    "coverage": {
+      "type":"object","additionalProperties":false,
+      "required":["eras","languages","approx_records"],
+      "properties":{
+        "eras":{"type":"string"},
+        "languages":{"type":"string"},
+        "approx_records":{"type":"string","description":"Free text incl. date/source of the figure or the word unverified."}
+      }
+    },
+    "access_methods": {
+      "type":"array","minItems":1,
+      "items":{
+        "type":"object","additionalProperties":false,
+        "required":["type","endpoint","doc_url","verified"],
+        "properties":{
+          "type":{"enum":["api","oai-pmh","bulk-dump","iiif","sitemap","sru","sparql","feed","web-only"]},
+          "endpoint":{"type":"string","minLength":1},
+          "doc_url":{"$ref":"#/$defs/urlOrNull"},
+          "verified":{"type":"boolean","description":"true only if endpoint was confirmed in official docs during the last_checked review."},
+          "notes":{"type":"string"}
+        }
+      }
+    },
+    "auth": {
+      "type":"object","additionalProperties":false,
+      "required":["type","notes","doc_url"],
+      "properties":{
+        "type":{"enum":["none","api-key","polite-email","token","application","none-recommended-key"]},
+        "notes":{"type":"string"},
+        "doc_url":{"$ref":"#/$defs/urlOrNull"}
+      }
+    },
+    "rate_limit": {
+      "type":"object","additionalProperties":false,
+      "required":["summary","source_url"],
+      "properties":{
+        "summary":{"type":"string","minLength":1},
+        "source_url":{"$ref":"#/$defs/urlOrNull"}
+      }
+    },
+    "metadata_licence": {"$ref":"#/$defs/licenceBlock"},
+    "content_licence": {
+      "type":"object","additionalProperties":false,
+      "required":["value","per_item","source_url"],
+      "properties":{
+        "value":{"type":"string","minLength":1},
+        "per_item":{"type":"boolean"},
+        "source_url":{"$ref":"#/$defs/urlOrNull"}
+      }
+    },
+    "tos_url": {"$ref":"#/$defs/urlOrNull"},
+    "robots_notes": {"type":"string","minLength":1},
+    "harvest_method": {"type":"string","minLength":1},
+    "incremental_strategy": {
+      "type":"object","additionalProperties":false,
+      "required":["type","details"],
+      "properties":{
+        "type":{"enum":["cursor","from-date","dump-diff","etag","manifest-diff","none"]},
+        "details":{"type":"string"}
+      }
+    },
+    "place_time_fields": {"type":"string","minLength":1},
+    "firecrawl_ok": {"type":"boolean"},
+    "firecrawl_reason": {"type":"string","minLength":1},
+    "legal_status": {"enum":["pending-review","approved","rejected","needs-agreement"]},
+    "priority": {"enum":["P1","P2","P3"]},
+    "notes": {"type":"string"},
+    "unverified": {"type":"array","items":{"type":"string"},"description":"Claims in this entry that could not be confirmed against official docs. Empty list means all verified."},
+    "last_checked": {"type":"string","pattern":"^\\d{4}-\\d{2}-\\d{2}$"}
+  },
+  "allOf": [
+    {"if":{"properties":{"firecrawl_ok":{"const":true}}},
+     "then":{"properties":{"access_methods":{"not":{"contains":{"properties":{"type":{"enum":["api","oai-pmh","bulk-dump","sru","sparql","feed"]}}}}}}}}
+  ]
+}

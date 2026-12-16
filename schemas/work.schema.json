@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.globe-map.example/work.schema.json",
+  "title": "Work",
+  "description": "Abstract intellectual creation (FRBR Work / BIBFRAME Work). Every Work carries at least one place assertion and one timespan (use certainty 'unknown' when truly unknown).",
+  "type": "object",
+  "required": ["id", "work_type", "title", "places", "time", "provenance"],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/id_work" },
+    "work_type": { "enum": ["text", "cuneiform_text", "manuscript", "article", "book", "preprint", "map", "image", "dataset", "serial", "other"] },
+    "title": { "type": "string", "minLength": 1 },
+    "titles": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/lang_string" } },
+    "creators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["agent_id", "role"],
+        "properties": {
+          "agent_id": { "$ref": "common.schema.json#/$defs/id_agent" },
+          "role": { "type": "string", "pattern": "^[a-z]{3}$", "description": "MARC relator code (aut, trl, scr, edt, ...)." },
+          "label": { "type": "string" },
+          "attribution": { "enum": ["certain", "attributed", "disputed", "anonymous"] }
+        }
+      }
+    },
+    "languages": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/lang" } },
+    "scripts": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/script" } },
+    "subjects": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/subject" } },
+    "identifiers": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/identifier" } },
+    "ids": { "$ref": "common.schema.json#/$defs/authority_ids", "description": "Wikidata QID etc. for the Work itself, if it has one." },
+    "places": { "type": "array", "minItems": 1, "items": { "$ref": "place.schema.json#/$defs/place_assertion" } },
+    "time": { "type": "array", "minItems": 1, "items": { "$ref": "timespan.schema.json" } },
+    "cluster_id": { "type": "string", "description": "Same-work cluster key assigned by dedup (see README, identity rules)." },
+    "provenance": { "type": "array", "minItems": 1, "items": { "$ref": "provenance.schema.json" } },
+    "note": { "type": "string" }
+  }
+}
