@@ -1,6 +1,6 @@
 import { geoGraticule10, geoPath, pointer, select, zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3';
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { flatProjection, isIdentity, loadWorld, morphProjection, type World } from '../geo';
+import { flatHalfWidth, flatProjection, isIdentity, loadWorld, morphProjection, type World } from '../geo';
 import { LAYERS, ownsEarth, type LayerFlags } from '../layers';
 import { earth } from '../layers/earth';
 import { C, camera, reducedMotion, type GlobeCamera, type Size } from '../lib';
@@ -62,7 +62,6 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
     const timed = ownsEarth(st.layers);   // e.g. Physical features draws its own earth (coast, sea, vegetation, ice)
     const skin = skinById(st.skin);
     const sc = { ctx, path, projection, size: st.size, zoom: zt, palette: p, settled, fast: performance.now() < st.fastUntil, timed, redraw: draw };
-    ctx.globalAlpha = settled ? 1 : st.t; ctx.fillStyle = p.sea; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;   // sea fills the screen around the map (no empty corners)
     const own = skin.drawFlatBase(sc), outlines = !own || skin.flatOutlines;
     if (!own) fill(sphere, p.sea);
     stroke(graticule, p.graticule, 0.6);
@@ -96,7 +95,8 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
       const w = box.clientWidth, h = box.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
       Object.assign(s.current, { size: { w, h }, dpr });
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-      zb.extent([[0, 0], [w, h]]).translateExtent([[0, 0], [w, h]]); // pan stays inside the map
+      const half = Math.max(w / 2, flatHalfWidth({ w, h }));
+      zb.extent([[0, 0], [w, h]]).translateExtent([[w / 2 - half, 0], [w / 2 + half, h]]); // pan stays inside the map (sideways too, where it is wider than the screen)
       draw();
     };
     const ro = new ResizeObserver(resize);
