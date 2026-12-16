@@ -7,6 +7,9 @@ A connector under `harvesters/<source>/` may run (locally, in CI against live ho
 
 CI never hits live sources; contract tests use recorded fixtures.
 
+## Excluded sources
+Shadow libraries and piracy link sites (Anna's Archive, Library Genesis, Sci-Hub, Z-Library, piracy subreddits or link lists, and similar) are never added, not even as link targets. See [ADR 0003](../docs/adr/0003-aggregator-model.md). Legal candidates still to evaluate: Unpaywall, CORE, Open Library, WorldCat, publisher landing pages.
+
 ## Field definitions
 | Field | Meaning |
 |---|---|
