@@ -19,7 +19,7 @@ Output of the first agent-team run (cto leading; ip-legal-crypto, librarian/data
 ## Open questions for the founder
 1. ~~Commercial or non-profit?~~ **Decided:** non-profit; donations plus a subscription for tools and capacity, never for NC content ([ADR 0002](adr/0002-non-profit-funding-and-nc-content.md)).
 2. Legal entity and home jurisdiction (drives DMCA agent, DSA/GDPR representatives).
-3. ~~Works public domain in only one region?~~ **Decided:** aggregator model; show content only when PD in both EU and US, else metadata + link-out; shadow libraries excluded ([ADR 0003](adr/0003-aggregator-model.md)). User uploads private-only: pending confirmation.
+3. ~~Works public domain in only one region?~~ **Decided:** aggregator model; show content only when PD in both EU and US, else metadata + link-out; no content stored on our servers (users keep their own copies client-side); shadow libraries excluded ([ADR 0003](adr/0003-aggregator-model.md)).
 4. BCE years: astronomical numbering (year 0 = 1 BCE, EDTF-compatible), UI converts for display. Recommended.
 5. Authority auto-link at confidence ≥ 0.9 (0.6–0.9 to review), dedup auto-cluster at ≥ 0.95. Recommended.
 

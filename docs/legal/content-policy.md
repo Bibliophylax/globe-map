@@ -4,6 +4,8 @@
 
 Status: draft v0.1 (Phase 0, 2026-12-16). Owner: ip-legal-crypto. Related: [licences.md](licences.md), [takedown.md](takedown.md), [harvesting-rules.md](harvesting-rules.md).
 
+> **Founder decision ([ADR 0003](../adr/0003-aggregator-model.md)):** we store no content files. "Host" below means *display by embedding the holder's viewer/IIIF*, only for works PD in both EU and US or openly licensed. User-supplied copies stay on the user's device.
+
 ## 1. The three tiers
 
 | Tier | What | Condition |

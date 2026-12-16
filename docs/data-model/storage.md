@@ -1,6 +1,6 @@
 # Storage and pipeline view (data-engineer)
 
-Principle: Postgres is the system of record for curated entities; raw harvested payloads are immutable in object storage; the search index and tiles are derived and rebuildable.
+Principle: Postgres is the system of record for curated entities; raw harvested *metadata* payloads are immutable in object storage (no content files are stored, per ADR 0003); the search index and tiles are derived and rebuildable.
 
 ```
 harvest -> raw/ (object storage, immutable) -> staging schema -> normalise/reconcile/dedup -> core schema (Postgres, SoR)
@@ -10,7 +10,7 @@ harvest -> raw/ (object storage, immutable) -> staging schema -> normalise/recon
 ## 1. Raw layer (object storage, S3-compatible)
 - Layout: `raw/{source_id}/{harvest_run_id}/part-0000.jsonl.zst` (or `.parquet` for bulk dumps, e.g. CDLI, OpenAlex). One manifest per run: `raw/{source_id}/{run}/_manifest.json` with request params, source ToS/licence version, counts, per-file SHA-256.
 - Each line: `{source_record_id, retrieved_at, http_status, content_type, payload}`; the record's `raw_payload_sha256` (see provenance schema) is the hash of the canonical payload bytes. Write-once (object lock / no overwrite); corrections create a new run.
-- Parquet columns for dumps: partition by `source_id`, `run_date`. Retain forever (small compared to value); takedown = tombstone entry plus purge of any hosted content, never silent edits.
+- Parquet columns for dumps: partition by `source_id`, `run_date`. Retain forever (small compared to value); takedown = tombstone entry never silent edits.
 
 ## 2. Postgres core (sketch)
 Types: ULIDs stored as `text` with CHECK on prefix pattern (or `uuid` + prefix in view); timestamps `timestamptz`; PostGIS for geometry.
@@ -48,4 +48,4 @@ Elasticsearch/OpenSearch or Typesense (search-engineer's choice, ADR). Built fro
 - JSON Schemas in `/schemas` are versioned (`$id` stays, `schema_version` added to stored JSONB when breaking); additive changes only without a major bump. Backfills run as idempotent jobs reading from `raw/`, so a model change = re-run normalisation, not re-harvest.
 - Idempotency: upsert key = `(source_id, source_record_id)` per entity; each run is replayable.
 - Data-quality tests in CI/pipeline: schema validation, EDTF parse and start/end consistency, coordinate range, orphan references, duplicate strong IDs, source registry sign-off check.
-- Backups: PITR for Postgres; raw bucket versioned and replicated (cloud-architect); preservation-archivist owns fixity and OCFL packaging of hosted content.
+- Backups: PITR for Postgres; raw bucket versioned and replicated (cloud-architect); preservation-archivist owns fixity of raw metadata payloads.
