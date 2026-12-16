@@ -1,12 +1,10 @@
 import { geoGraticule10, geoPath, pointer, select, zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3';
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { fitFlat, flatProjection, isIdentity, loadWorld, morphProjection, type World } from '../geo';
-import { loadMosaic, reproject, type Mosaic } from '../imagery';
-import { LAYERS, type LayerFlags } from '../layers';
-import { decor } from '../layers/decor';
+import { flatProjection, isIdentity, loadWorld, morphProjection, type World } from '../geo';
+import { LAYERS, ownsEarth, type LayerFlags } from '../layers';
 import { earth } from '../layers/earth';
 import { C, camera, reducedMotion, type GlobeCamera, type Size } from '../lib';
-import { paletteFor, SAT_GRADE, type SkinId } from '../skin';
+import { paletteFor, skinById, type SkinId } from '../skins';
 import { drawBasemapLabels } from './basemapLabels';
 
 export interface FlatHandle {
@@ -36,8 +34,6 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
   const world = useRef<World | null>(null);
   const zoomer = useRef<ZoomBehavior<HTMLCanvasElement, unknown> | null>(null);
   const raf = useRef(0);
-  const tmp = useRef<HTMLCanvasElement | null>(null);
-  const mosaics = useRef<{ lo?: Mosaic; hi?: Mosaic; wantHi?: boolean }>({});
   const s = useRef({ t: 1, cam: camera.last, size: { w: 0, h: 0 } as Size, dpr: 1, interactive: false, fastUntil: 0, yearAt: 0, skin, layers, selected, year, onPick });
   Object.assign(s.current, { skin, layers, selected, year, onPick });
 
@@ -62,35 +58,22 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
       ctx.globalAlpha = 1; ctx.setLineDash([]);
     };
 
-    // satellite skin: real imagery reprojected into Equal Earth (vector "earth" colours while morphing)
-    const m = zt.k > 2.5 && mosaics.current.hi ? mosaics.current.hi : mosaics.current.lo;
-    const timed = !!st.layers['physical-features'];   // Physical features draws its own blank-skin earth (coast, sea, vegetation, ice)
-    const hand = st.skin === 'parchment' && !timed && decor.ready();   // hand-drawn skin: softened land and lakes on paper
-    const imagery = st.skin === 'satellite' && settled && !!m && !timed;
-    if (st.skin === 'satellite' && zt.k > 2.5 && !mosaics.current.wantHi) {
-      mosaics.current.wantHi = true;
-      loadMosaic(4).then((hi) => { mosaics.current.hi = hi; draw(); }).catch(() => {});
-    }
-    if (imagery) {
-      const step = performance.now() < st.fastUntil ? 3 : 1;
-      const img = reproject(m!, st.size, fitFlat(st.size) * zt.k, (w / 2) * zt.k + zt.x, (h / 2) * zt.k + zt.y, step, 1 + SAT_GRADE.dim.saturation, SAT_GRADE.dim.brightness);
-      const t = (tmp.current ??= document.createElement('canvas'));
-      t.width = img.w; t.height = img.h;
-      t.getContext('2d')!.putImageData(new ImageData(img.data, img.w, img.h), 0, 0);
-      ctx.drawImage(t, 0, 0, w, h);
-    } else {
-      if (hand) decor.drawBase(ctx, path, p, sphere); else fill(sphere, p.sea);
-    }
+    // the skin draws its own base (hand-drawn land, reprojected imagery); until it is loaded, or while it cannot, plain vector colours stand in
+    const timed = ownsEarth(st.layers);   // e.g. Physical features draws its own earth (coast, sea, vegetation, ice)
+    const skin = skinById(st.skin);
+    const sc = { ctx, path, projection, size: st.size, zoom: zt, palette: p, settled, fast: performance.now() < st.fastUntil, timed, redraw: draw };
+    const own = skin.drawFlatBase(sc), outlines = !own || skin.flatOutlines;
+    if (!own) fill(sphere, p.sea);
     stroke(graticule, p.graticule, 0.6);
     const land = wd && (settled ? wd.land : wd.landLow), borders = wd && (settled ? wd.borders : wd.bordersLow);
-    if (land && !imagery && !timed && !hand) fill(land, p.land);
+    if (land && !own && !timed) fill(land, p.land);
     if (timed) earth.drawFlat(ctx, path, p, st.year, projection, st.size, boxes, settled); // sea level, ice, landforms of the era
-    if (settled && st.skin === 'parchment') decor.drawFlat(ctx, path, projection, !timed);   // hand-drawn mountains, waves
+    skin.drawFlatTop?.(sc);   // e.g. hand-drawn mountains, waves
     for (const l of LAYERS) {
       if (st.layers[l.id]) l.drawFlat({ ctx, path, projection, size: st.size, settled: settled && performance.now() - st.yearAt > 200, k: zt.k, palette: p, selected: st.selected, year: st.year, boxes });
     }
-    if (land && !timed && !hand) stroke(land, p.ink, 0.9);
-    if (borders && !active && !hand) stroke(borders, p.border, 0.6, 1, [3, 2]); // modern frontiers are hidden under data layers
+    if (land && !timed && outlines) stroke(land, p.ink, 0.9);
+    if (borders && !active && outlines) stroke(borders, p.border, 0.6, 1, [3, 2]); // modern frontiers are hidden under data layers
     if (settled && wd) drawBasemapLabels(ctx, projection, st.size, zt.k, p, wd, !active, boxes);
     stroke(sphere, p.ink, 1.4);
   }, [draw]);
@@ -137,7 +120,6 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
     for (const l of LAYERS) l.load().then(draw);
     earth.onReady = draw;
     earth.load().then(draw);
-    decor.load().then(draw);
     return () => { ro.disconnect(); clearTimeout(settle); cancelAnimationFrame(raf.current); raf.current = 0; cv.removeEventListener('click', click); select(cv).on('.zoom', null); };
   }, [draw]);
 
@@ -150,7 +132,7 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
   }, [year, draw]);
 
   useEffect(() => {
-    if (skin === 'satellite' && !mosaics.current.lo) loadMosaic(3).then((m) => { mosaics.current.lo = m; draw(); }).catch(() => {});
+    skinById(skin).load().then(draw);   // first time a skin is shown: fetch its data, then redraw
     draw();
   }, [skin, layers, selected, year, draw]);
 

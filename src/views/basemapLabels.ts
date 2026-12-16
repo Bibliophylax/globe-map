@@ -1,7 +1,7 @@
 import { geoArea, geoCentroid, type GeoProjection } from 'd3';
 import type { World } from '../geo';
 import type { Size } from '../lib';
-import type { Palette } from '../skin';
+import type { Palette } from '../skins';
 
 const SEAS: [string, number, number][] = [['Pacific Ocean', -150, 5], ['Atlantic Ocean', -35, 10], ['Indian Ocean', 80, -20], ['Arctic Ocean', 0, 84], ['Southern Ocean', 20, -63], ['Mediterranean Sea', 18, 34.5], ['Caribbean Sea', -75, 15]];
 const CONTINENTS: [string, number, number][] = [['Africa', 20, 5], ['Europe', 15, 52], ['Asia', 90, 48], ['North America', -102, 46], ['South America', -60, -14], ['Oceania', 135, -25], ['Antarctica', 0, -80]];

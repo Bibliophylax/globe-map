@@ -6,7 +6,8 @@ import index from '../data/earth/index.json';
 import landforms from '../data/landforms.json';
 import { LANDFORM_START } from '../data/landforms';
 import { drawRegionLabels, labelLayout, labelStyle, type LabelItem } from './labels';
-import type { Palette } from '../skin';
+import type { Palette } from '../skins';
+import { underData } from './order';
 
 /** The changing Earth under the Physical features layer (scripts/build_earth.py): a blank skin of sea, land, vegetation and ice for each era.
  *  The modern coast is always loaded; every era is its own small file, fetched when the timeline reaches it. */
@@ -61,7 +62,7 @@ export const earth = {
     map.addSource('earth-base', { type: 'geojson', data: base });
     map.addSource('earth', { type: 'geojson', data: empty });
     // under the data layers, above the basemap
-    const before = ['language-fill', 'political-fill'].find((id) => map.getLayer(id)) ?? map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+    const before = underData(map);
     const hide = { visibility: 'none' } as const;
     const add = (l: object) => map.addLayer({ layout: hide, ...l } as never, before);
     // blank skin: an opaque sea, then the era's land, vegetation and ice (no outlines: an outline would also trace the old coast inland); the basemap underneath stays hidden

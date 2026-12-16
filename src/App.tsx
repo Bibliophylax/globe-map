@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { LAYERS, type LayerFlags, type Selection } from './layers';
 import { animate, C, camera, linear, nextFrame, type Mode } from './lib';
-import type { SkinId } from './skin';
+import { DEFAULT_SKIN, type SkinId } from './skins';
 import { Controls } from './views/Controls';
 import { Dock } from './views/Dock';
 import { FlatView, type FlatHandle } from './views/FlatView';
@@ -12,7 +12,7 @@ import { Timeline } from './views/Timeline';
 export default function App() {
   const [mode, setMode] = useState<Mode>('globe');
   const [busy, setBusy] = useState(false);
-  const [skin, setSkin] = useState<SkinId>('parchment');
+  const [skin, setSkin] = useState<SkinId>(DEFAULT_SKIN);
   const [layers, setLayers] = useState<LayerFlags>(() => Object.fromEntries(LAYERS.map((l) => [l.id, false])));
   const [sel, setSel] = useState<Selection>(null);
   const [year, setYear] = useState(1);
@@ -54,7 +54,7 @@ export default function App() {
     const l = LAYERS.find((x) => x.id === id);
     if (l?.time && !layers[id]) setYear((y) => (y < l.time!.min || y > l.time!.max ? l.time!.start : y));
     setTimeOpen(true);
-    if (id === 'physical-features' && !layers[id]) setSkin('parchment');   // no satellite in Physical features
+    if (l?.skins && !layers[id] && !l.skins.includes(skin)) setSkin(l.skins[0]);   // e.g. no satellite under Physical features
     setLayers((p) => Object.fromEntries(LAYERS.map((x) => [x.id, x.id === id && !p[id]])));
   };
 

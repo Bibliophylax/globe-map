@@ -1,7 +1,7 @@
 import type { GeoPath, GeoPermissibleObjects, GeoProjection } from 'd3';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import type { Size } from '../lib';
-import type { Palette } from '../skin';
+import type { Palette, SkinId } from '../skins';
 import { languageFamilies } from './languageFamilies';
 import { physicalFeatures } from './physicalFeatures';
 import { politicalPowers } from './politicalPowers';
@@ -40,6 +40,10 @@ export interface DataLayer {
   label: string;
   swatch: [string, string, string, string];
   attribution: string;
+  /** The layer draws the Earth itself (sea, land, ice) instead of the skin's base; skins only add their top decoration. */
+  ownsEarth?: boolean;
+  /** Skins this layer can be shown on (default: all). Turning the layer on switches to the first one if needed. */
+  skins?: SkinId[];
   /** Present for layers that change over time: shows the timeline. */
   time?: { min: number; max: number; start: number; stops?: [number, number][] }; // stops: [year, 0..1 position] for a non-linear axis
   load(): Promise<void>;
@@ -54,4 +58,6 @@ export interface DataLayer {
 /** Register new layers here. Only one layer is shown at a time. */
 export const LAYERS: DataLayer[] = [languageFamilies, politicalPowers, physicalFeatures];
 export type LayerFlags = Record<string, boolean>;
+export const activeLayer = (flags: LayerFlags) => LAYERS.find((l) => flags[l.id]) ?? null;
+export const ownsEarth = (flags: LayerFlags) => !!activeLayer(flags)?.ownsEarth;
 export type Selection = { layer: string; name: string } | null;
