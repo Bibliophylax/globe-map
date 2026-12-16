@@ -1,6 +1,6 @@
 import { geoGraticule10, geoPath, pointer, select, zoom as d3zoom, zoomIdentity, zoomTransform, type ZoomBehavior } from 'd3';
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from 'react';
-import { flatHalfWidth, flatProjection, isIdentity, loadWorld, morphProjection, type World } from '../geo';
+import { flatProjection, isIdentity, loadWorld, morphProjection, type World } from '../geo';
 import { LAYERS, ownsEarth, type LayerFlags } from '../layers';
 import { earth } from '../layers/earth';
 import { C, camera, reducedMotion, type GlobeCamera, type Size } from '../lib';
@@ -95,8 +95,7 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
       const w = box.clientWidth, h = box.clientHeight, dpr = Math.min(devicePixelRatio || 1, 2);
       Object.assign(s.current, { size: { w, h }, dpr });
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-      const half = Math.max(w / 2, flatHalfWidth({ w, h }));
-      zb.extent([[0, 0], [w, h]]).translateExtent([[w / 2 - half, 0], [w / 2 + half, h]]); // pan stays inside the map (sideways too, where it is wider than the screen)
+      zb.extent([[0, 0], [w, h]]).translateExtent([[0, 0], [w, h]]); // pan stays inside the map
       draw();
     };
     const ro = new ResizeObserver(resize);
