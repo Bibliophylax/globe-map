@@ -73,7 +73,7 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
       if (st.layers[l.id]) l.drawFlat({ ctx, path, projection, size: st.size, settled: settled && performance.now() - st.yearAt > 200, k: zt.k, palette: p, selected: st.selected, year: st.year, boxes });
     }
     if (land && !timed && outlines) stroke(land, p.ink, 0.9);
-    if (borders && !active && outlines) stroke(borders, p.border, 0.6, 1, [3, 2]); // modern frontiers are hidden under data layers
+    if (borders && !active) stroke(borders, p.border, 0.6, 1, [3, 2]); // modern frontiers are hidden under data layers
     if (settled && wd) drawBasemapLabels(ctx, projection, st.size, zt.k, p, wd, !active, boxes);
     stroke(sphere, p.ink, 1.4);
   }, [draw]);

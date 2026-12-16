@@ -2,7 +2,7 @@ import type { GeoPermissibleObjects } from 'd3';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type { LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import dataUrl from '../data/decor.json?url';
-import { underData } from '../layers/order';
+import { underBorders, underData } from '../layers/order';
 import type { Palette, Skin } from './types';
 
 /** Parchment skin: the hand-drawn look (scripts/build_decor.py): softened Natural Earth land and lakes, brown mountain hats and wave strokes, over the vector
@@ -38,9 +38,11 @@ function chain(x: number, y: number, alts: string, cell: number): number[][][] {
 }
 
 const tiled = new WeakSet<MapLibreMap>();
+const faded = new WeakSet<MapLibreMap>();
+const FADE: Record<string, [key: string, opacity: number]> = {};
 const SPHERE: GeoPermissibleObjects = { type: 'Sphere' };
 
-const PALETTE: Palette = { sea: '#b3c7bb', land: '#e9d9b2', ink: '#4b3219', border: '#8a6a3f', graticule: 'rgba(75,50,25,.16)', text: '#000000', halo: 'rgba(236,222,184,.92)', seaLabel: '#4f6f67' };
+const PALETTE: Palette = { sea: '#a2b5a9', land: '#d6c69f', ink: '#4b3219', border: '#8a6a3f', graticule: 'rgba(75,50,25,.16)', text: '#000000', halo: 'rgba(214,198,159,.92)', seaLabel: '#4f6f67' };
 const zoomInterp = (...stops: number[]) => ['interpolate', ['linear'], ['zoom'], ...stops] as never;
 
 /** Vector fallback from the OpenFreeMap tiles, shown until the hand-drawn land is loaded. */
@@ -59,9 +61,9 @@ export const parchment: Skin = {
   attribution: 'Land: Natural Earth',
   palette: PALETTE,
   flatOutlines: false,
-  dim: { sea: '#93aaa0', land: '#d3c49c' },
+  dim: { sea: '#84998f', land: '#bfb08a' },
   style: { sources: {}, layers: baseLayers },
-  load: () => (loading ??= fetch(dataUrl).then((r) => r.json()).then((d: Decor) => {
+  load: () => (loading ??= fetch(dataUrl, { priority: 'high' } as RequestInit).then((r) => r.json()).then((d: Decor) => {
     data = d;
     for (const t of NAMES) hats[t] = d[t].flatMap(([x, y, al]) => chain(x, y, al, TIERS[t].cell));
   })),
@@ -77,9 +79,13 @@ export const parchment: Skin = {
     map.addSource('parch-waves', { type: 'geojson', data: fc(data.waves.map((w) => ls(waveLine(w)))) });
     for (const t of NAMES) map.addSource(`parch-${t}`, { type: 'geojson', data: fc(hats[t].map(ls)) });
     const hide = { visibility: 'none' } as const, P = '#000';
-    const baseBefore = map.getLayer('earth-sea') ? 'earth-sea' : underData(map);
-    const topBefore = map.getLayer('earth-ice') ? 'earth-ice' : baseBefore;
-    const add = (l: object, before = baseBefore) => map.addLayer({ layout: hide, ...l } as never, before);
+    const baseBefore = underBorders(map);   // land and sea under the modern borders (and under the era earth)
+    const topBefore = map.getLayer('earth-ice') ? 'earth-ice' : underData(map);
+    const add = (l: { id: string; type: string; paint: Record<string, unknown>; [k: string]: unknown }, before = baseBefore) => {
+      const key = `${l.type === 'background' ? 'background' : l.type}-opacity`;
+      FADE[l.id] = [key, (l.paint[key] as number | undefined) ?? 1];
+      map.addLayer({ layout: hide, ...l, paint: { ...l.paint, [key]: 0, [`${key}-transition`]: { duration: 500, delay: 0 } } } as never, before);
+    };
     add({ id: 'parch-sea', type: 'background', paint: { 'background-color': P } });
     add({ id: 'parch-land', type: 'fill', source: 'parch-land', paint: { 'fill-color': P } });
     add({ id: 'parch-lake', type: 'fill', source: 'parch-lakes', paint: { 'fill-color': P } });
@@ -100,6 +106,7 @@ export const parchment: Skin = {
     const vis = (ids: string[], v: boolean) => ids.forEach((id) => map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none'));
     vis(['parch-sea', 'parch-land', 'parch-lake', 'parch-lake-line', 'parch-coast', 'parch-pole', 'parch-wave'], skin && sea && tiled.has(map));
     vis(NAMES.map((t) => `parch-hat-${t}`), skin);
+    if (skin && tiled.has(map) && !faded.has(map)) { faded.add(map); for (const [id, [key, v]] of Object.entries(FADE)) map.setPaintProperty(id, key as "fill-opacity", v); }   // fade in over the vector fallback
     if (!(skin && sea && tiled.has(map))) return;
     map.setPaintProperty('parch-sea', 'background-color', p.sea);
     map.setPaintProperty('parch-land', 'fill-color', p.land);
