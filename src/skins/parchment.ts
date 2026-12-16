@@ -1,10 +1,11 @@
-import type { GeoPath, GeoPermissibleObjects, GeoProjection } from 'd3';
+import type { GeoPermissibleObjects } from 'd3';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
-import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import dataUrl from '../data/decor.json?url';
-import type { Palette } from '../skin';
+import { underData } from '../layers/order';
+import type { Palette, Skin } from './types';
 
-/** The hand-drawn parchment skin (scripts/build_decor.py): softened Natural Earth land and lakes, brown mountain hats and wave strokes, over the vector
+/** Parchment skin: the hand-drawn look (scripts/build_decor.py): softened Natural Earth land and lakes, brown mountain hats and wave strokes, over the vector
  *  basemap (so no streets or towns ever show). Mountains are peaks sized by altitude, joined when neighbouring (^ to ^^^^,
  *  non-linear in altitude); the lattice gets finer as you zoom in. */
 type V = [lon: number, lat: number, altitudes: string];   // first peak of a row of neighbouring peaks, one altitude digit 0-9 each
@@ -37,17 +38,37 @@ function chain(x: number, y: number, alts: string, cell: number): number[][][] {
 }
 
 const tiled = new WeakSet<MapLibreMap>();
+const SPHERE: GeoPermissibleObjects = { type: 'Sphere' };
 
-export const decor = {
-  ready: () => !!data,
+const PALETTE: Palette = { sea: '#b3c7bb', land: '#e9d9b2', ink: '#4b3219', border: '#8a6a3f', graticule: 'rgba(75,50,25,.16)', text: '#000000', halo: 'rgba(236,222,184,.92)', seaLabel: '#4f6f67' };
+const zoomInterp = (...stops: number[]) => ['interpolate', ['linear'], ['zoom'], ...stops] as never;
+
+/** Vector fallback from the OpenFreeMap tiles, shown until the hand-drawn land is loaded. */
+const baseLayers = [
+  { id: 'land', type: 'background', paint: { 'background-color': PALETTE.land } },
+  { id: 'ice', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['==', ['get', 'class'], 'ice'], paint: { 'fill-color': '#f5edd8' } },
+  { id: 'woods', type: 'fill', source: 'omt', 'source-layer': 'landcover', minzoom: 4, filter: ['==', ['get', 'class'], 'wood'], paint: { 'fill-color': '#d6c78d', 'fill-opacity': 0.45 } },
+  { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', paint: { 'fill-color': PALETTE.sea } },
+  { id: 'rivers', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 4, paint: { 'line-color': '#86a094', 'line-width': zoomInterp(4, 0.4, 10, 1.6) } },
+  { id: 'coast', type: 'line', source: 'omt', 'source-layer': 'water', paint: { 'line-color': PALETTE.ink, 'line-opacity': 0.85, 'line-width': zoomInterp(0, 0.5, 6, 1, 12, 1.7) } },
+] as LayerSpecification[];
+
+export const parchment: Skin = {
+  id: 'parchment',
+  label: 'Parchment',
+  attribution: 'Land: Natural Earth',
+  palette: PALETTE,
+  flatOutlines: false,
+  dim: { sea: '#93aaa0', land: '#d3c49c' },
+  style: { sources: {}, layers: baseLayers },
   load: () => (loading ??= fetch(dataUrl).then((r) => r.json()).then((d: Decor) => {
     data = d;
     for (const t of NAMES) hats[t] = d[t].flatMap(([x, y, al]) => chain(x, y, al, TIERS[t].cell));
   })),
 
-  addToGlobe(map: MapLibreMap, onReady?: () => void) {
+  addToGlobe(map: MapLibreMap, onReady: () => void) {
     if (!data || map.getSource('parch-land')) return;
-    const check = () => { if (!tiled.has(map) && map.isSourceLoaded('parch-land')) { tiled.add(map); map.off('sourcedata', check); onReady?.(); } };   // the parchment sea waits for its land tiles: no blue, empty map in between
+    const check = () => { if (!tiled.has(map) && map.isSourceLoaded('parch-land')) { tiled.add(map); map.off('sourcedata', check); onReady(); } };   // the parchment sea waits for its land tiles: no blue, empty map in between
     map.on('sourcedata', check); map.once('idle', check);
     map.addSource('parch-land', { type: 'geojson', data: fc([mp(data.land)]) });
     map.addSource('parch-lakes', { type: 'geojson', data: fc([mp(data.lakes)]) });
@@ -56,7 +77,7 @@ export const decor = {
     map.addSource('parch-waves', { type: 'geojson', data: fc(data.waves.map((w) => ls(waveLine(w)))) });
     for (const t of NAMES) map.addSource(`parch-${t}`, { type: 'geojson', data: fc(hats[t].map(ls)) });
     const hide = { visibility: 'none' } as const, P = '#000';
-    const baseBefore = map.getLayer('earth-sea') ? 'earth-sea' : ['language-fill', 'political-fill'].find((id) => map.getLayer(id)) ?? map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+    const baseBefore = map.getLayer('earth-sea') ? 'earth-sea' : underData(map);
     const topBefore = map.getLayer('earth-ice') ? 'earth-ice' : baseBefore;
     const add = (l: object, before = baseBefore) => map.addLayer({ layout: hide, ...l } as never, before);
     add({ id: 'parch-sea', type: 'background', paint: { 'background-color': P } });
@@ -66,13 +87,16 @@ export const decor = {
     add({ id: 'parch-coast', type: 'line', source: 'parch-land', paint: { 'line-color': P, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.9, 6, 1.6], 'line-opacity': 0.9 } });
     add({ id: 'parch-pole', type: 'line', source: 'parch-poles', paint: { 'line-color': P, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.9, 6, 1.6], 'line-opacity': 0.85 } });
     add({ id: 'parch-wave', type: 'line', source: 'parch-waves', paint: { 'line-color': '#6f8f86', 'line-width': 0.9, 'line-opacity': 0.6 } }, topBefore);
-    for (const t of NAMES) add({ id: `parch-hat-${t}`, type: 'line', source: `parch-${t}`, minzoom: TIERS[t].z[0], maxzoom: TIERS[t].z[1], layout: { ...hide, 'line-cap': 'round', 'line-join': 'round' },
+    for (const t of NAMES) add({ id: `parch-hat-${t}`, type: 'line', source: `parch-${t}`, minzoom: Math.max(0, TIERS[t].z[0]), maxzoom: TIERS[t].z[1], layout: { ...hide, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': BROWN, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.8, 6, 1.5], 'line-opacity': 0.9 } }, topBefore);
   },
 
-  /** skin: the parchment skin is on; sea: the modern coast is shown (not on the changing earth, whose land and coasts come from the era data). */
-  setGlobe(map: MapLibreMap, { skin, sea, palette: p }: { skin: boolean; sea: boolean; palette: Palette }) {
+  /** The modern coast is shown unless a layer draws its own earth (timed), whose land and coasts come from the era data; the hats stay. */
+  setGlobe(map, { on, timed, palette: p }) {
+    map.setPaintProperty('parchment-land', 'background-color', p.land);
+    map.setPaintProperty('parchment-water', 'fill-color', p.sea);
     if (!map.getLayer('parch-sea')) return;
+    const skin = on, sea = !timed;
     const vis = (ids: string[], v: boolean) => ids.forEach((id) => map.setLayoutProperty(id, 'visibility', v ? 'visible' : 'none'));
     vis(['parch-sea', 'parch-land', 'parch-lake', 'parch-lake-line', 'parch-coast', 'parch-pole', 'parch-wave'], skin && sea && tiled.has(map));
     vis(NAMES.map((t) => `parch-hat-${t}`), skin);
@@ -83,18 +107,20 @@ export const decor = {
     for (const id of ['parch-coast', 'parch-pole', 'parch-lake-line']) map.setPaintProperty(id, 'line-color', p.ink);
   },
 
-  /** Flat map: sea, land, lakes, coast (not on the changing earth). */
-  drawBase(ctx: CanvasRenderingContext2D, path: GeoPath<unknown, GeoPermissibleObjects>, p: Palette, sphere: GeoPermissibleObjects) {
-    if (!data) return;
+  /** Flat map: sea, land, lakes, coast on paper (not on the changing earth). */
+  drawFlatBase({ ctx, path, palette: p, timed }) {
+    if (!data || timed) return false;
     const land: Geometry = { type: 'MultiPolygon', coordinates: data.land }, lakes: Geometry = { type: 'MultiPolygon', coordinates: data.lakes };
     const fill = (g: GeoPermissibleObjects, color: string) => { ctx.beginPath(); path(g); ctx.fillStyle = color; ctx.fill(); };
-    fill(sphere, p.sea); fill(land, p.land); fill(lakes, p.sea);
+    fill(SPHERE, p.sea); fill(land, p.land); fill(lakes, p.sea);
     for (const [g, w] of [[lakes, 0.7], [land, 1.1]] as const) { ctx.beginPath(); path(g); ctx.lineWidth = w; ctx.strokeStyle = p.ink; ctx.globalAlpha = 0.85; ctx.stroke(); ctx.globalAlpha = 1; }
+    return true;
   },
 
-  /** Flat map: waves and mountain hats. */
-  drawFlat(ctx: CanvasRenderingContext2D, path: GeoPath<unknown, GeoPermissibleObjects>, projection: GeoProjection, sea: boolean) {
-    if (!data) return;
+  /** Flat map: waves and mountain hats (hats also on the changing earth). */
+  drawFlatTop({ ctx, path, projection, settled, timed }) {
+    if (!data || !settled) return;
+    const sea = !timed;
     const a = projection([0, 0]), b = projection([1, 0]);
     const z = a && b ? Math.log2(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.42) : 0;      // MapLibre-equivalent zoom (1.42 px/deg at zoom 0)
     const line = (g: Geometry, color: string, w: number, alpha: number) => {

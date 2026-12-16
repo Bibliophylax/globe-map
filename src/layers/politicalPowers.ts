@@ -6,6 +6,7 @@ import { fmtYear } from '../lib';
 import type { BarRow, DataLayer } from './index';
 import { earth } from './earth';
 import { drawRegionLabels, labelLayout } from './labels';
+import { DATA } from './order';
 import { decode, type LabelProps, type PolityProps } from './politicalData';
 
 const [FILL, LINE, SEL, NAMES] = ['political-fill', 'political-line', 'political-selected', 'political-names'];
@@ -41,10 +42,10 @@ export const politicalPowers: DataLayer = {
     map.addSource('political-labels', { type: 'geojson', data: { type: 'FeatureCollection', features: labels } });
     const before = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
     const hide = { visibility: 'none' } as const, f0 = yearFilter(0) as never;
-    map.addLayer({ id: FILL, type: 'fill', source: 'political-areas', layout: hide, filter: f0, paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.72 } }, before);
-    map.addLayer({ id: LINE, type: 'line', source: 'political-areas', layout: hide, filter: f0, paint: { 'line-color': ['get', 'edge'], 'line-opacity': 0.95, 'line-width': zoomInterp(1, 0.7, 8, 1.8) } }, before);
-    map.addLayer({ id: SEL, type: 'line', source: 'political-areas', layout: hide, filter: f0, paint: { 'line-color': '#fff', 'line-width': 3 } }, before);
-    map.addLayer({ id: NAMES, type: 'symbol', source: 'political-labels', layout: { ...hide, ...labelLayout() }, paint: { 'text-color': '#000', 'text-halo-width': 0 } }, before);
+    map.addLayer({ metadata: DATA, id: FILL, type: 'fill', source: 'political-areas', layout: hide, filter: f0, paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.72 } }, before);
+    map.addLayer({ metadata: DATA, id: LINE, type: 'line', source: 'political-areas', layout: hide, filter: f0, paint: { 'line-color': ['get', 'edge'], 'line-opacity': 0.95, 'line-width': zoomInterp(1, 0.7, 8, 1.8) } }, before);
+    map.addLayer({ metadata: DATA, id: SEL, type: 'line', source: 'political-areas', layout: hide, filter: f0, paint: { 'line-color': '#fff', 'line-width': 3 } }, before);
+    map.addLayer({ metadata: DATA, id: NAMES, type: 'symbol', source: 'political-labels', layout: { ...hide, ...labelLayout() }, paint: { 'text-color': '#000', 'text-halo-width': 0 } }, before);
 
     map.on('click', FILL, (e) => pick(e.features?.[0]?.properties?.name ?? null));
     map.on('click', (e) => {

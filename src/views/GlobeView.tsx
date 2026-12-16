@@ -3,11 +3,10 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { fitZoom } from '../geo';
-import { LAYERS, type LayerFlags } from '../layers';
-import { decor } from '../layers/decor';
+import { LAYERS, ownsEarth, type LayerFlags } from '../layers';
 import { earth } from '../layers/earth';
 import { C, camera, type GlobeCamera } from '../lib';
-import { applySkin, paletteFor, STYLE, type SkinId } from '../skin';
+import { applySkin, paletteFor, skinById, STYLE, type SkinId } from '../skins';
 
 maplibregl.setWorkerUrl(workerUrl); // Vite dev pre-bundling moves maplibre away from its worker file
 
@@ -55,14 +54,21 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
 
     let ready = false;
     const added = new Set<string>();
-    let earthReady = false, decorReady = false;
+    let earthReady = false;
+    const skinsAdded = new Set<SkinId>();
+    /** Every skin the same way: once the earth is in (skins sit around it), fetch the skin's data the first time it is shown, add its layers. */
+    const addSkin = (id: SkinId) => {
+      if (!earthReady || skinsAdded.has(id)) return;
+      skinsAdded.add(id);
+      skinById(id).load().then(() => { if (mapRef.current === map) skinById(id).addToGlobe(map, () => apply.current()); apply.current(); });
+    };
     apply.current = () => {
       if (!ready) return;
       const p = props.current;
-      const dim = LAYERS.some((l) => p.layers[l.id]);
-      applySkin(map, p.skin, dim);
-      if (earthReady) earth.setGlobe(map, { on: !!p.layers['physical-features'], palette: paletteFor(p.skin), year: p.year });
-      if (decorReady) decor.setGlobe(map, { skin: p.skin === 'parchment', sea: !p.layers['physical-features'], palette: paletteFor(p.skin) });
+      const dim = LAYERS.some((l) => p.layers[l.id]), timed = ownsEarth(p.layers);
+      addSkin(p.skin);
+      applySkin(map, p.skin, { dim, timed });
+      if (earthReady) earth.setGlobe(map, { on: timed, palette: paletteFor(p.skin), year: p.year });
       for (const l of LAYERS) if (added.has(l.id)) l.setGlobe(map, { on: !!p.layers[l.id], palette: paletteFor(p.skin), selected: p.selected, year: p.year });
     };
     const loaded = new Promise<void>((res) => map.once('load', () => ((ready = true), res())));
@@ -79,7 +85,6 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       if (mapRef.current !== map) return;
       earth.addToGlobe(map);
       earthReady = true;
-      decor.load().then(() => { if (mapRef.current !== map) return; decor.addToGlobe(map, () => apply.current()); decorReady = true; apply.current(); });
       apply.current();
     }));
     return () => { map.remove(); mapRef.current = null; };

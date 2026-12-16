@@ -1,6 +1,6 @@
 import type { GeoProjection } from 'd3';
 import type { Size } from '../lib';
-import type { Palette } from '../skin';
+import type { Palette } from '../skins';
 
 /** Territory titles, kept simple: bold CAPITALS in the skin's text colour (no outline), broken into 1-4 lines so the block
  *  fits inside its territory as large as possible, never bigger than MAX_PX, shown until barely legible (MIN_PX). */

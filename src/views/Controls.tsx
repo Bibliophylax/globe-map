@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
-import { LAYERS, type LayerFlags } from '../layers';
+import { activeLayer, LAYERS, type LayerFlags } from '../layers';
 import type { Mode } from '../lib';
-import { SKINS, type SkinId } from '../skin';
+import { SKINS, skinById, type SkinId } from '../skins';
 
 function Seg<T extends string>({ label, value, options, disabled, locked, onChange }: {
-  label: string; value: T; options: [T, string][]; disabled?: boolean; locked?: T; onChange(v: T): void;
+  label: string; value: T; options: [T, string][]; disabled?: boolean; locked?: { ids: T[]; why: string }; onChange(v: T): void;
 }) {
   return (
     <div className="panel seg" role="group" aria-label={label}>
       {options.map(([id, text]) => (
-        <button key={id} type="button" aria-pressed={value === id} disabled={disabled || id === locked} title={id === locked ? 'Not available for Physical features' : undefined} onClick={() => onChange(id)}>{text}</button>
+        <button key={id} type="button" aria-pressed={value === id} disabled={disabled || !!locked?.ids.includes(id)} title={locked?.ids.includes(id) ? locked.why : undefined} onClick={() => onChange(id)}>{text}</button>
       ))}
     </div>
   );
@@ -26,6 +26,8 @@ interface Props {
 }
 
 export function Controls({ mode, busy, skin, layers, onMode, onSkin, onToggleLayer }: Props) {
+  const layer = activeLayer(layers);
+  const locked = layer?.skins ? { ids: SKINS.map((s) => s.id).filter((id) => !layer.skins!.includes(id)), why: `Not available for ${layer.label}` } : undefined;
   return (
     <>
       <div className="layer-switches" role="group" aria-label="Data layers">
@@ -46,12 +48,12 @@ export function Controls({ mode, busy, skin, layers, onMode, onSkin, onToggleLay
           <Seg label="View" value={mode} disabled={busy} onChange={onMode} options={[['globe', 'Globe'], ['flat', 'Map']]} />
         </Group>
         <Group title="Skin">
-          <Seg label="Skin" value={skin} locked={layers['physical-features'] ? 'satellite' : undefined} onChange={onSkin} options={Object.entries(SKINS).map(([id, s]) => [id as SkinId, s.label])} />
+          <Seg label="Skin" value={skin} locked={locked} onChange={onSkin} options={SKINS.map((s) => [s.id, s.label])} />
         </Group>
       </div>
 
       <p className="credit">
-        Land: Natural Earth{skin === 'satellite' ? ' · Imagery: Esri' : ''}
+        {skinById(skin).attribution}
         {LAYERS.filter((l) => layers[l.id]).map((l) => <span key={l.id}> · {l.attribution}</span>)}
       </p>
     </>
