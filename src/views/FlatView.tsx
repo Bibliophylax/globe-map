@@ -62,6 +62,7 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
     const timed = ownsEarth(st.layers);   // e.g. Physical features draws its own earth (coast, sea, vegetation, ice)
     const skin = skinById(st.skin);
     const sc = { ctx, path, projection, size: st.size, zoom: zt, palette: p, settled, fast: performance.now() < st.fastUntil, timed, redraw: draw };
+    ctx.globalAlpha = settled ? 1 : st.t; ctx.fillStyle = p.sea; ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;   // sea fills the screen around the map (no empty corners)
     const own = skin.drawFlatBase(sc), outlines = !own || skin.flatOutlines;
     if (!own) fill(sphere, p.sea);
     stroke(graticule, p.graticule, 0.6);

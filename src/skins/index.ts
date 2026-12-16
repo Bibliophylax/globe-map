@@ -7,7 +7,7 @@ export type { Palette, Skin, SkinFlatDraw, SkinId } from './types';
 
 /** Register skins here: each one appears in the Skin switch and is loaded, added to the globe and drawn on the map the same way. */
 export const SKINS: Skin[] = [parchment, satellite];
-export const DEFAULT_SKIN: SkinId = 'parchment';
+export const DEFAULT_SKIN: SkinId = 'satellite';
 export const skinById = (id: SkinId) => SKINS.find((s) => s.id === id)!;
 export const paletteFor = (id: SkinId): Palette => { const s = skinById(id); return { ...s.palette, ...s.dim }; };
 
