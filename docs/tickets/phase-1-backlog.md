@@ -14,6 +14,7 @@ Phase 1 = MVP: harvest a few sources, store clean records, search them, show the
 | 8 | Search index (BM25 + geo + time filters, facets); pick engine via ADR (OpenSearch vs Meilisearch vs Typesense vs Postgres FTS) | search-engineer | 7 | Search by text, bbox, year range under 300 ms on MVP data |
 | 9 | Read-only REST API (FastAPI): /works, /search, /places, /timeline with OpenAPI docs; API keys and rate limits | fullstack-developer + security-engineer | 8 | Security review passed |
 | 10 | "Library" layer on the globe-map + simple record page with link-out / embedded holder IIIF viewer for PD items; client-side reader for the user's own files (stored in the browser, never uploaded) | fullstack-developer | 9 | Records appear on globe and timeline |
+| 10b | In-site reader + Download for public items: PDF.js / EPUB / IIIF loading straight from the holder; stateless streaming relay (PD/open only, per-source rate limits) for holders without CORS; licence nuances (e.g. arXiv: stream/link, never re-host) | fullstack-developer + ip-legal-crypto + security-engineer | 10 | A PD book and an open-access paper open in under 3 s and download; no file stored server-side |
 | 11 | Hosting plan beyond GitHub Pages (API + DB + object storage for raw metadata only; no content files), cost on a non-profit budget | cloud-architect | 5 | ADR with monthly cost estimate |
 | 12 | Takedown inbox + transparency log stub, `/bot` page for our User-Agent | ip-legal-crypto + fullstack-developer | 9 | Published before any public launch |
 
