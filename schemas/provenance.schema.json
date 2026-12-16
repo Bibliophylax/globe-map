@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.globe-map.example/provenance.schema.json",
+  "title": "Provenance",
+  "description": "Where an assertion or record came from. Modelled on W3C PROV-O (Entity wasDerivedFrom, Activity = harvest run).",
+  "type": "object",
+  "required": ["source_id", "source_record_id", "retrieved_at", "harvest_run_id", "raw_payload_sha256"],
+  "properties": {
+    "source_id": { "$ref": "common.schema.json#/$defs/id_source" },
+    "source_record_id": { "type": "string", "minLength": 1, "description": "Identifier of the record inside the source (OAI identifier, P-number, DOI, manifest URL)." },
+    "retrieved_at": { "$ref": "common.schema.json#/$defs/datetime" },
+    "harvest_run_id": { "type": "string", "minLength": 1, "description": "ULID or slug of the harvest run that fetched the raw payload." },
+    "raw_payload_sha256": { "$ref": "common.schema.json#/$defs/sha256", "description": "SHA-256 of the immutable raw payload stored in object storage." },
+    "source_url": { "$ref": "common.schema.json#/$defs/uri" },
+    "method": { "enum": ["source_asserted", "derived", "reconciled", "manual", "ml_inferred"], "default": "source_asserted" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "asserted_by": { "type": "string", "description": "Pipeline step or reviewer, e.g. reconcile-wikidata@1.2 or user:librarian." }
+  }
+}

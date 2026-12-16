@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.globe-map.example/place.schema.json",
+  "title": "Place",
+  "description": "A Place authority entity. $defs/place_assertion is the role-bearing link used by Work, Edition and Item.",
+  "type": "object",
+  "required": ["id", "pref_label", "kind", "geometry"],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/id_place" },
+    "pref_label": { "type": "string", "minLength": 1 },
+    "labels": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/lang_string" } },
+    "kind": { "enum": ["settlement", "archaeological_site", "region", "country", "water_body", "building", "institution_site", "other"] },
+    "geometry": { "$ref": "common.schema.json#/$defs/geometry" },
+    "uncertainty_radius_m": { "type": "number", "minimum": 0 },
+    "ids": { "$ref": "common.schema.json#/$defs/authority_ids" },
+    "part_of": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id_place" } },
+    "valid_time": { "$ref": "timespan.schema.json", "description": "When this place/name existed (historical gazetteer entries)." },
+    "reconciliation": {
+      "type": "object",
+      "properties": {
+        "status": { "enum": ["matched", "probable", "unmatched", "needs_review", "rejected"] },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "provenance": { "type": "array", "items": { "$ref": "provenance.schema.json" } }
+  },
+  "$defs": {
+    "place_assertion": {
+      "type": "object",
+      "required": ["role", "certainty"],
+      "properties": {
+        "role": { "enum": ["created_at", "published_at", "found_at", "excavated_at", "held_at", "about"] },
+        "place_id": { "$ref": "common.schema.json#/$defs/id_place" },
+        "label": { "type": "string", "description": "Denormalised label for display and for unreconciled places." },
+        "geometry": { "$ref": "common.schema.json#/$defs/geometry", "description": "Denormalised copy of the Place geometry, or an assertion-specific one (e.g. find-spot)." },
+        "uncertainty_radius_m": { "type": "number", "minimum": 0 },
+        "precision": { "enum": ["exact", "site", "settlement", "district", "region", "country", "continent", "unknown"] },
+        "certainty": { "enum": ["certain", "probable", "possible", "uncertain", "unknown"] },
+        "provenance": { "$ref": "provenance.schema.json", "description": "Assertion-level provenance; inherits record provenance if absent." },
+        "note": { "type": "string" }
+      },
+      "anyOf": [
+        { "required": ["place_id"] },
+        { "required": ["geometry"] },
+        { "required": ["label"] },
+        { "properties": { "certainty": { "const": "unknown" } } }
+      ]
+    }
+  }
+}

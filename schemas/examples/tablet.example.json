@@ -1,0 +1,118 @@
+{
+  "_comment": "ILLUSTRATIVE record: the P-number, ATF text and holding are placeholders, not a real CDLI entry.",
+  "agents": [
+    {
+      "id": "agt_01J9ZK3M4N5P6Q7R8S9T0VWX04",
+      "agent_type": "organization",
+      "pref_label": "Ashmolean Museum",
+      "ids": {},
+      "reconciliation": { "status": "needs_review", "confidence": 0.0 }
+    }
+  ],
+  "places": [
+    {
+      "id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWX05",
+      "pref_label": "Drehem (ancient Puzrish-Dagan)",
+      "labels": [ { "value": "Puzrish-Dagan", "lang": "akk", "script": "Latn", "kind": "original" } ],
+      "kind": "archaeological_site",
+      "geometry": { "type": "Point", "coordinates": [45.2, 32.0] },
+      "uncertainty_radius_m": 10000,
+      "ids": {},
+      "reconciliation": { "status": "needs_review", "confidence": 0.0 }
+    },
+    {
+      "id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWX06",
+      "pref_label": "Oxford",
+      "kind": "settlement",
+      "geometry": { "type": "Point", "coordinates": [-1.2577, 51.752] },
+      "uncertainty_radius_m": 2000,
+      "ids": { "wikidata": "Q34217", "geonames": "2640729" },
+      "reconciliation": { "status": "matched", "confidence": 0.99 }
+    }
+  ],
+  "work": {
+    "id": "wrk_01J9ZK3M4N5P6Q7R8S9T0VWX01",
+    "work_type": "cuneiform_text",
+    "title": "Administrative account of livestock deliveries (Ur III)",
+    "titles": [ { "value": "P100001 = Ashmolean 1900-0000", "lang": "eng", "kind": "alternate" } ],
+    "languages": ["sux"],
+    "scripts": ["Xsux"],
+    "subjects": [ { "scheme": "wikidata", "id": "Q7253", "label": "Ur III period" } ],
+    "identifiers": [
+      { "scheme": "cdli", "value": "P100001", "normalized": "P100001" },
+      { "scheme": "oracc", "value": "dcclt/P100001", "normalized": "dcclt/p100001" }
+    ],
+    "places": [
+      {
+        "role": "created_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWX05", "label": "Drehem (ancient Puzrish-Dagan)",
+        "geometry": { "type": "Point", "coordinates": [45.2, 32.0] },
+        "uncertainty_radius_m": 10000, "precision": "site", "certainty": "probable"
+      }
+    ],
+    "time": [
+      { "role": "created", "edtf": "-2111/-2003", "start_year": -2111, "end_year": -2003,
+        "precision": "century", "certainty": "approximate", "period_label": "Ur III" }
+    ],
+    "provenance": [
+      {
+        "source_id": "src_cdli", "source_record_id": "P100001",
+        "retrieved_at": "2026-12-01T08:00:00Z", "harvest_run_id": "01J9ZK3M4N5P6Q7R8S9T0VW000",
+        "raw_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "edition": {
+    "id": "edt_01J9ZK3M4N5P6Q7R8S9T0VWX02",
+    "work_id": "wrk_01J9ZK3M4N5P6Q7R8S9T0VWX01",
+    "expression": { "expression_type": "transliteration", "language": "sux", "script": "Latn" },
+    "title": "P100001 transliteration (ATF)",
+    "carrier": "clay_tablet",
+    "identifiers": [ { "scheme": "cdli", "value": "P100001" } ],
+    "languages": ["sux"],
+    "places": [
+      { "role": "created_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWX05", "precision": "site", "certainty": "probable" }
+    ],
+    "time": [
+      { "role": "created", "edtf": "-2111/-2003", "start_year": -2111, "end_year": -2003, "precision": "century", "certainty": "approximate" }
+    ],
+    "provenance": [
+      {
+        "source_id": "src_cdli", "source_record_id": "P100001",
+        "retrieved_at": "2026-12-01T08:00:00Z", "harvest_run_id": "01J9ZK3M4N5P6Q7R8S9T0VW000",
+        "raw_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "item": {
+    "id": "itm_01J9ZK3M4N5P6Q7R8S9T0VWX03",
+    "edition_id": "edt_01J9ZK3M4N5P6Q7R8S9T0VWX02",
+    "item_type": "physical_object",
+    "identifiers": [ { "scheme": "shelfmark", "value": "Ashmolean 1900-0000" } ],
+    "access_url": "https://cdli.mpiwg-berlin.mpg.de/artifacts/100001",
+    "holding": { "agent_id": "agt_01J9ZK3M4N5P6Q7R8S9T0VWX04", "shelfmark": "1900-0000", "extent": "1 tablet" },
+    "rights": {
+      "rights_statement": "http://rightsstatements.org/vocab/UND/1.0/",
+      "basis": "unknown",
+      "determined_by": "rule:default-metadata-only@1",
+      "determined_at": "2026-12-01T09:00:00Z",
+      "host_allowed": false,
+      "review_status": "needs_review",
+      "note": "Object is ancient; image and catalogue rights belong to holder/CDLI. Link out until signed off."
+    },
+    "places": [
+      { "role": "held_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWX06", "precision": "settlement", "certainty": "certain" },
+      { "role": "found_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWX05", "precision": "site", "certainty": "possible",
+        "note": "Drehem tablets largely come from the antiquities market; find-spot attributed from content." }
+    ],
+    "time": [
+      { "role": "created", "edtf": "-2111/-2003", "start_year": -2111, "end_year": -2003, "precision": "century", "certainty": "approximate" }
+    ],
+    "provenance": [
+      {
+        "source_id": "src_cdli", "source_record_id": "P100001",
+        "retrieved_at": "2026-12-01T08:00:00Z", "harvest_run_id": "01J9ZK3M4N5P6Q7R8S9T0VW000",
+        "raw_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  }
+}

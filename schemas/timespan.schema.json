@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.globe-map.example/timespan.schema.json",
+  "title": "TimeSpan",
+  "description": "A dated assertion. edtf is the source of truth (EDTF, ISO 8601-2); start_year/end_year are derived astronomical years (year 0 = 1 BCE, so 44 BCE = -43) for indexing. null = unbounded/unknown.",
+  "type": "object",
+  "required": ["role", "edtf", "start_year", "end_year", "precision", "certainty"],
+  "properties": {
+    "role": { "enum": ["created", "published", "excavated", "covered", "digitized", "active", "valid"], "description": "What the date is about: creation of work/item, publication, excavation, subject coverage (about), etc." },
+    "edtf": { "type": "string", "minLength": 1, "description": "EDTF string: 1865, 1250/1299, -2111/-2003, 12XX, 1865?, ../1900, unknown. Validated by pipeline, not by regex." },
+    "start_year": { "type": ["integer", "null"], "description": "Earliest possible year (astronomical)." },
+    "end_year": { "type": ["integer", "null"], "description": "Latest possible year (astronomical)." },
+    "precision": { "enum": ["day", "month", "year", "decade", "century", "millennium", "unknown"] },
+    "certainty": { "enum": ["certain", "approximate", "uncertain", "inferred", "unknown"] },
+    "periodo_id": { "type": "string", "pattern": "^p0[0-9a-z]+$", "description": "PeriodO period id (without https://n2t.net/ark:/99152/ prefix)." },
+    "period_label": { "type": "string" },
+    "provenance": { "$ref": "provenance.schema.json", "description": "Assertion-level provenance. If absent, inherits the record's first provenance entry." },
+    "note": { "type": "string" }
+  }
+}

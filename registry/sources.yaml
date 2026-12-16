@@ -1,0 +1,931 @@
+# Source registry. Schema: registry/sources.schema.json. Rules: registry/README.md
+# Review date for all entries: 2026-12-16. "unverified" = could not be confirmed against official docs in this review.
+# Every entry is legal_status: pending-review. NO connector may run until ip-legal-crypto sets approved.
+# Note on robots.txt: robots.txt files were NOT read live in this review (network allow-list). The harvesting
+# engineer must fetch, store and honour robots.txt per host when building each connector.
+sources:
+
+  # ---------------------------------------------------------------- scholarly metadata
+  - id: openalex
+    name: OpenAlex
+    homepage: https://openalex.org/
+    content_types: [scholarly-works, authors, institutions, sources, topics, funders]
+    coverage:
+      eras: "All eras; works with publication_year back to antiquity-era reprints (dates as recorded)"
+      languages: "Multilingual metadata"
+      approx_records: "About 626 million works, Sept 2026 snapshot (https://help.openalex.org/access/snapshot/)"
+    access_methods:
+      - {type: bulk-dump, endpoint: "s3://openalex/data/ (anonymous; JSON Lines gzip and Parquet)", doc_url: "https://help.openalex.org/access/snapshot/", verified: true}
+      - {type: api, endpoint: "https://api.openalex.org/works", doc_url: "https://help.openalex.org/api/authentication/", verified: true}
+    auth:
+      type: api-key
+      notes: "Basic queries work without a key. A free key (openalex.org/signup) raises the daily budget 10x and is REQUIRED for cursor paging past page 1. Send as api_key param or Bearer token. The old mailto polite pool is not mentioned in current docs."
+      doc_url: "https://help.openalex.org/api/authentication/"
+    rate_limit:
+      summary: "Per second: 10 req/s no key (per IP), 30 req/s free key; complex boolean searches 1/s no key, 2/s free key; semantic search 1/s. Daily budget: free account $1/day. per_page max 100; basic paging stops at 10,000 results."
+      source_url: "https://help.openalex.org/api/authentication/"
+    metadata_licence:
+      value: "CC0 1.0"
+      source_url: "https://registry.opendata.aws/openalex/"
+    content_licence:
+      value: "Metadata only. Links to full text carry the publisher/repository licence (per item, via best_oa_location.license)."
+      per_item: true
+      source_url: null
+    tos_url: "https://help.openalex.org/"
+    robots_notes: "Not read live. API is the sanctioned route; no HTML crawling needed."
+    harvest_method: "Quarterly S3 snapshot for the full graph; API with free key for gap-filling between snapshots."
+    incremental_strategy:
+      type: dump-diff
+      details: "New snapshot each quarter (2nd Wednesday Jan/Apr/Jul/Oct per snapshot page; AWS registry says roughly monthly, conflicting). Between snapshots use API filter from_updated_date with cursor paging (needs key). Daily snapshots are only for paid Member+/Partner plans."
+    place_time_fields: "publication_year / publication_date; authorships.institutions with country_code, ROR and (on institutions) geo city/lat/lon; topics/concepts; language. Gives affiliation places, not subject places."
+    firecrawl_ok: false
+    firecrawl_reason: "Bulk snapshot and documented API exist; automated HTML access is unnecessary."
+    legal_status: pending-review
+    priority: P1
+    notes: "Backbone for scholarly works, authors and institution geography. Filter to pre-2000 (or chosen cut-off) at normalization time. Paid tiers exist; stay on free tier unless budget approved."
+    unverified:
+      - "CC0 licence stated only on AWS registry page, not on the help.openalex.org pages fetched (bucket root LICENSE.txt not read)"
+      - "Institution geo field names (from schema knowledge, not re-fetched)"
+    last_checked: "2026-12-16"
+
+  - id: crossref
+    name: Crossref
+    homepage: https://www.crossref.org/
+    content_types: [scholarly-works, journal-articles, books, references, funders]
+    coverage:
+      eras: "All eras with DOIs (digitised back-files of 17th-20th c. journals included)"
+      languages: "Multilingual metadata"
+      approx_records: "Nearly 180 million in the 2026 public data file (https://crossref.org/blog/2026-public-data-file-now-available/)"
+    access_methods:
+      - {type: bulk-dump, endpoint: "Public data file (JSON Lines, 208 GB compressed): Academic Torrents doi:10.13003/nggf-vt1j or AWS (linked from bulk-downloads docs)", doc_url: "https://crossref.org/documentation/retrieve-metadata/bulk-downloads/", verified: true}
+      - {type: api, endpoint: "https://api.crossref.org/works", doc_url: "https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/", verified: true}
+      - {type: bulk-dump, endpoint: "Metadata Plus monthly snapshots (paid; token header Crossref-Plus-API-Token)", doc_url: "https://www.crossref.org/documentation/metadata-plus/metadata-plus-snapshots/", verified: true, notes: "Paid; not planned."}
+    auth:
+      type: polite-email
+      notes: "Public pool needs nothing; polite pool = add mailto param or agent header with a contact email; Plus = paid API key header."
+      doc_url: "https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/"
+    rate_limit:
+      summary: "Public: 5 req, concurrency 1. Polite: 10 req, concurrency 3. Plus: 150 req, no concurrency limit. Interval is given in the x-rate-limit-interval response header (docs do not state it). Exceeding gives HTTP 429."
+      source_url: "https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/"
+    metadata_licence:
+      value: "Mostly freely reusable facts, not subject to copyright; limitations apply to abstracts (per Crossref 2026 data file announcement)"
+      source_url: "https://crossref.org/blog/2026-public-data-file-now-available/"
+    content_licence:
+      value: "Metadata only. Full-text links/licences are publisher-supplied per record (license field)."
+      per_item: true
+      source_url: null
+    tos_url: "https://www.crossref.org/documentation/retrieve-metadata/"
+    robots_notes: "Not read live. API is the sanctioned route."
+    harvest_method: "Annual public data file for backfill; REST API (polite pool) for increments."
+    incremental_strategy:
+      type: from-date
+      details: "API filter from-index-date / from-update-date with cursor=* deep paging (cursor details from API knowledge; verify in connector). Re-download public data file annually."
+    place_time_fields: "issued/published dates (year-level, often only year); publisher location (publisher-location); author affiliation strings (unstructured, some ROR). No subject geography."
+    firecrawl_ok: false
+    firecrawl_reason: "Public data file and documented API exist."
+    legal_status: pending-review
+    priority: P1
+    notes: "Abstract field has reuse limitations: strip or exclude abstracts until ip-legal-crypto decides. Complements OpenAlex (DOI-level truth)."
+    unverified:
+      - "Exact wording of the abstract limitation (Crossref documentation section not read)"
+      - "cursor / from-index-date parameter names (not re-fetched)"
+    last_checked: "2026-12-16"
+
+  - id: arxiv
+    name: arXiv
+    homepage: https://arxiv.org/
+    content_types: [preprints, scholarly-works]
+    coverage:
+      eras: "1991 to present (pre-AI-era cut-off filter at ingest)"
+      languages: "Mostly English"
+      approx_records: "unverified (about 2.5 million; not confirmed in fetched docs)"
+    access_methods:
+      - {type: oai-pmh, endpoint: "https://oaipmh.arxiv.org/oai (formats oai_dc, arXiv, arXivRaw; moved from export.arxiv.org/oai2 in March 2025)", doc_url: "https://info.arxiv.org/help/oa/index.html", verified: true}
+      - {type: api, endpoint: "https://export.arxiv.org/api/query", doc_url: "https://info.arxiv.org/help/api/tou.html", verified: false, notes: "Legacy API; same rate rule. Endpoint URL from knowledge."}
+      - {type: bulk-dump, endpoint: "Bulk metadata/full text via S3 (see 'Bulk Access' link on OAI help page)", doc_url: "https://info.arxiv.org/help/oa/index.html", verified: false}
+    auth:
+      type: none
+      notes: "No key. Identify with an honest User-Agent."
+      doc_url: "https://info.arxiv.org/help/api/tou.html"
+    rate_limit:
+      summary: "Legacy APIs (OAI-PMH, RSS, arXiv API): no more than 1 request every 3 seconds, one connection at a time, across all machines you control. May change."
+      source_url: "https://info.arxiv.org/help/api/tou.html"
+    metadata_licence:
+      value: "CC0 1.0"
+      source_url: "https://info.arxiv.org/help/api/tou.html"
+    content_licence:
+      value: "Per-paper licence chosen by submitter (arXiv licence record is in the 'arXiv' metadata format). Must not store and serve e-prints unless the copyright holder or submission licence permits."
+      per_item: true
+      source_url: "https://info.arxiv.org/help/api/tou.html"
+    tos_url: "https://info.arxiv.org/help/api/tou.html"
+    robots_notes: "Not read live. TOU says do not circumvent rate limits."
+    harvest_method: "OAI-PMH, metadata only (format arXiv for licence + categories); host full text only where licence is CC BY/CC0/PD-equivalent; otherwise link to arxiv.org."
+    incremental_strategy:
+      type: from-date
+      details: "OAI-PMH from/until using record datestamp (last modification); resumptionToken for paging. Datestamp granularity not stated in docs; read Identify."
+    place_time_fields: "Submission/version dates; categories. No geography."
+    firecrawl_ok: false
+    firecrawl_reason: "OAI-PMH, API and bulk access exist."
+    legal_status: pending-review
+    priority: P1
+    notes: "Low place value; high time value for science history of the late 20th century."
+    unverified:
+      - "approx record count"
+      - "export.arxiv.org/api/query endpoint and S3 bulk details"
+    last_checked: "2026-12-16"
+
+  - id: pmc-oa
+    name: PubMed Central Open Access Subset
+    homepage: https://pmc.ncbi.nlm.nih.gov/tools/openftlist/
+    content_types: [journal-articles, full-text-jats-xml, historical-ocr]
+    coverage:
+      eras: "19th century (Historical OCR dataset) to present; OA subset licences vary"
+      languages: "Mostly English"
+      approx_records: "unverified"
+    access_methods:
+      - {type: oai-pmh, endpoint: "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/ (OAI-PMH 2.0; metadataPrefix pmc_fm, pmc, oai_dc; full text only in set=pmc-open)", doc_url: "https://pmc.ncbi.nlm.nih.gov/tools/oai/", verified: true}
+      - {type: bulk-dump, endpoint: "s3://pmc-oa-opendata (HTTPS https://pmc-oa-opendata.s3.amazonaws.com/README.txt); per-file, no tarball bundles; also Author Manuscript and Historical OCR datasets", doc_url: "https://www.nlm.nih.gov/pubs/techbull/jf26/jf26_Changes_to_PMC_ArtDsDistribServs_2026.html", verified: true}
+    auth:
+      type: none
+      notes: "No login. Include tool/email identification per NCBI practice (unverified)."
+      doc_url: "https://pmc.ncbi.nlm.nih.gov/tools/oai/"
+    rate_limit:
+      summary: "OAI-PMH: 3 requests/second; concurrent requests discouraged; scripts over 100 requests should run outside Mon-Fri 05:00-21:00 US Eastern."
+      source_url: "https://pmc.ncbi.nlm.nih.gov/tools/oai/"
+    metadata_licence:
+      value: "unverified (article metadata terms not found in fetched pages; PMC copyright page not read)"
+      source_url: null
+    content_licence:
+      value: "Per article: CC BY, CC0, CC BY-NC etc. in the OA subset. License is in each article's XML. Commercial reuse only for CC BY / CC0 style subsets."
+      per_item: true
+      source_url: "https://pmc.ncbi.nlm.nih.gov/tools/openftlist/"
+    tos_url: "https://pmc.ncbi.nlm.nih.gov/about/copyright/"
+    robots_notes: "Not read live."
+    harvest_method: "S3 open-data bucket for bulk; OAI-PMH for increments. Keep only articles whose licence permits hosting; others metadata-only."
+    incremental_strategy:
+      type: from-date
+      details: "OAI-PMH from/until with resumptionToken; or diff S3 listing."
+    place_time_fields: "pub-date in JATS; author affiliation addresses (country, city in text); no structured subject geography."
+    firecrawl_ok: false
+    firecrawl_reason: "OAI-PMH and S3 dataset exist."
+    legal_status: pending-review
+    priority: P3
+    notes: "IMPORTANT (changed 2026): the PMC OA Web Service API is retired; FTP no longer serves Article Datasets from Aug 2026; the old AWS service files are removed. Use the new unified S3 layout. Historical OCR Dataset is the interesting pre-AI-era part. Low priority for a pre-AI historical globe except historical journals."
+    unverified:
+      - "approx record count"
+      - "metadata licence"
+      - "new FTP location (not given in announcement)"
+      - "tool/email identification requirement"
+    last_checked: "2026-12-16"
+
+  - id: doaj
+    name: Directory of Open Access Journals (DOAJ)
+    homepage: https://doaj.org/
+    content_types: [journal-records, article-metadata]
+    coverage:
+      eras: "Mostly 2000s onwards; some older back-files"
+      languages: "Multilingual"
+      approx_records: "unverified"
+    access_methods:
+      - {type: api, endpoint: "https://doaj.org/api/ (search under /api/search/journals/..., /api/search/articles/...)", doc_url: "https://doaj.org/docs/api/", verified: true}
+      - {type: oai-pmh, endpoint: "https://doaj.org/oai (journals, oai_dc) and http://www.doaj.org/oai.article (articles, oai_dc and oai_doaj)", doc_url: "https://doaj.org/docs/oai-pmh/", verified: true}
+      - {type: bulk-dump, endpoint: "Public data dump (monthly, by request to DOAJ platform manager); journal CSV at https://doaj.org/docs/journal-csv", doc_url: "https://doaj.org/docs/public-data-dump/", verified: true}
+    auth:
+      type: none
+      notes: "Reads need no key. API keys are mostly for publishers. Free OAI feed is up to 30 days behind; premium users add api_key for fresher data."
+      doc_url: "https://doaj.org/docs/oai-pmh/"
+    rate_limit:
+      summary: "2 requests/second on all API routes; up to 5 burst requests queued if average stays at 2/s."
+      source_url: "https://doaj.org/docs/api/"
+    metadata_licence:
+      value: "CC0 1.0 for article metadata; site content CC BY-SA 4.0"
+      source_url: "https://doaj.org/docs/api/"
+    content_licence:
+      value: "Metadata only. Journal-level licences recorded per journal."
+      per_item: true
+      source_url: null
+    tos_url: "https://doaj.org/terms/"
+    robots_notes: "Not read live."
+    harvest_method: "Journal-level: CSV / OAI-PMH. Request the monthly dump with a data agreement for articles."
+    incremental_strategy:
+      type: from-date
+      details: "OAI-PMH from/until (feed lags up to 30 days)."
+    place_time_fields: "Journal publisher country, language, year of first OA publication; article publication year. Country of publisher is a usable place field."
+    firecrawl_ok: false
+    firecrawl_reason: "API, OAI-PMH and dump exist."
+    legal_status: pending-review
+    priority: P3
+    notes: "Mostly modern open-access journals; value is journal quality/OA signal, not historical content."
+    unverified:
+      - "approx record count"
+      - "tos_url (not fetched)"
+    last_checked: "2026-12-16"
+
+  # ---------------------------------------------------------------- knowledge graph / texts
+  - id: wikidata
+    name: Wikidata
+    homepage: https://www.wikidata.org/
+    content_types: [entities, places, people, works, events, authority-ids]
+    coverage:
+      eras: "All eras"
+      languages: "Multilingual labels"
+      approx_records: "unverified (about 110 million items; not confirmed)"
+    access_methods:
+      - {type: bulk-dump, endpoint: "https://dumps.wikimedia.org/wikidatawiki/entities/ (latest-all.json.bz2, latest-all.ttl.bz2)", doc_url: "https://www.wikidata.org/wiki/Wikidata:Data_access", verified: false, notes: "Dump index page could not be fetched in this review; the file names are from knowledge."}
+      - {type: sparql, endpoint: "https://query.wikidata.org/sparql", doc_url: "https://www.wikidata.org/wiki/Wikidata:Data_access", verified: false, notes: "Docs page confirms a query service exists but gives no URL or numbers."}
+      - {type: api, endpoint: "https://www.wikidata.org/w/api.php (Action API), Wikibase REST API (under development, not for large result sets), Special:EntityData", doc_url: "https://www.wikidata.org/wiki/Wikidata:Data_access", verified: true}
+    auth:
+      type: none
+      notes: "No key. A descriptive User-Agent with contact is mandatory (Wikimedia policy). Do not copy browser agents."
+      doc_url: "https://www.mediawiki.org/wiki/API:Etiquette"
+    rate_limit:
+      summary: "No fixed numbers published on the pages read. Requests serially, gzip accepted, honour 429 Retry-After, use maxlag for Action API. Avoid many simultaneous requests."
+      source_url: "https://www.wikidata.org/wiki/Wikidata:Data_access"
+    metadata_licence:
+      value: "CC0 1.0 (credit requested, not required)"
+      source_url: "https://www.wikidata.org/wiki/Wikidata:Data_access"
+    content_licence:
+      value: "Structured data only (CC0). Linked media on Commons have per-file licences."
+      per_item: false
+      source_url: null
+    tos_url: "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use"
+    robots_notes: "Not read live. Wikimedia robot policy: use dumps or APIs, not HTML crawling."
+    harvest_method: "Weekly full JSON dump streamed and filtered (places P625, dates, authors, works) into our entity store; SPARQL only for small targeted extracts."
+    incremental_strategy:
+      type: dump-diff
+      details: "Download latest dump, compare entity revisions/lastrevid; optionally use RecentChanges/EventStreams (unverified) between dumps."
+    place_time_fields: "P625 coordinates, P17 country, P131 admin entity, P276 location, P495 country of origin, P571 inception, P569/P570 birth/death, P19/P20 places, P577 publication date, P1343, authority IDs (VIAF, GND, LCNAF)."
+    firecrawl_ok: false
+    firecrawl_reason: "Dumps and APIs exist."
+    legal_status: pending-review
+    priority: P1
+    notes: "Authority/identifier hub and gazetteer for the globe (place and person resolution). Dumps are very large (hundreds of GB uncompressed)."
+    unverified:
+      - "Dump directory, file names and cadence (index page not fetchable)"
+      - "SPARQL endpoint URL and its limits"
+      - "approx record count"
+      - "Wikimedia API rate-limit numbers (api.wikimedia.org page not fetchable)"
+    last_checked: "2026-12-16"
+
+  - id: gutenberg
+    name: Project Gutenberg
+    homepage: https://www.gutenberg.org/
+    content_types: [books, full-text, catalogue-records]
+    coverage:
+      eras: "Texts mostly published before 1930 (US public domain); authors of all eras"
+      languages: "Mostly English; many others"
+      approx_records: "unverified (about 75,000 ebooks)"
+    access_methods:
+      - {type: feed, endpoint: "https://www.gutenberg.org/cache/epub/feeds/ (RDF/XML catalogue, updated daily); pg_catalog.csv (weekly); MARC (weekly, Sundays)", doc_url: "https://www.gutenberg.org/ebooks/offline_catalogs.html", verified: true}
+      - {type: bulk-dump, endpoint: "robot harvest URL via wget (filtered by file type and language) or rsync mirror, per Mirroring How-To", doc_url: "https://www.gutenberg.org/policy/robot_access.html", verified: true}
+    auth:
+      type: none
+      notes: "None. Automated access outside the harvest URL/mirror route may get the IP blocked."
+      doc_url: "https://www.gutenberg.org/policy/robot_access.html"
+    rate_limit:
+      summary: "No formal number. Example uses wget -w 2 (about 2 seconds between requests). Site is meant for humans; use the harvest route or a mirror."
+      source_url: "https://www.gutenberg.org/policy/robot_access.html"
+    metadata_licence:
+      value: "Catalogue data described as public domain (robot-access page); MARC page says freely available"
+      source_url: "https://www.gutenberg.org/policy/robot_access.html"
+    content_licence:
+      value: "Most ebooks public domain in the US; PG follows US law (may still be in copyright elsewhere); a few thousand items still copyrighted; Project Gutenberg trademark rules for commercial use of the name."
+      per_item: true
+      source_url: "https://www.gutenberg.org/policy/permission.html"
+    tos_url: "https://www.gutenberg.org/policy/permission.html"
+    robots_notes: "Not read live. Policy page says harvest only through the robot harvest URL; deep links blocked by referrer. Strip PG trademark/licence boilerplate only after ip-legal-crypto review."
+    harvest_method: "Daily RDF catalogue for records; text via sanctioned wget harvest or rsync mirror for the EPUB/TXT/HTML subset we host."
+    incremental_strategy:
+      type: dump-diff
+      details: "Diff the daily RDF feed (per-ebook .rdf files carry dcterms:modified); fetch only changed ebook IDs."
+    place_time_fields: "Author birth/death years, language, subjects (LCSH), no publication place or date in the catalogue (publication date not reliably present). Place/time must be derived (Wikidata link via author, or NER later)."
+    firecrawl_ok: false
+    firecrawl_reason: "Catalogue feeds and a sanctioned harvest/mirror route exist; site says it is for humans."
+    legal_status: pending-review
+    priority: P1
+    notes: "Rights risk: US-only public domain status. For non-US distribution, apply the country-by-country life+70 check in ip-legal-crypto rules."
+    unverified:
+      - "approx record count"
+      - "RDF bundle filename (rdf-files.tar.bz2) not confirmed in fetched text"
+    last_checked: "2026-12-16"
+
+  - id: wikisource
+    name: Wikisource
+    homepage: https://wikisource.org/
+    content_types: [transcribed-texts, source-texts]
+    coverage:
+      eras: "All eras, mostly pre-1930 public domain texts"
+      languages: "70+ language editions (unverified exact number)"
+      approx_records: "unverified"
+    access_methods:
+      - {type: api, endpoint: "https://<lang>.wikisource.org/w/api.php (MediaWiki Action API) and REST API", doc_url: "https://www.mediawiki.org/wiki/API:Etiquette", verified: false, notes: "Per-language endpoints from knowledge."}
+      - {type: bulk-dump, endpoint: "https://dumps.wikimedia.org/<lang>wikisource/", doc_url: "https://meta.wikimedia.org/wiki/Data_dumps", verified: false}
+    auth:
+      type: none
+      notes: "Descriptive User-Agent with contact required."
+      doc_url: "https://www.mediawiki.org/wiki/API:Etiquette"
+    rate_limit:
+      summary: "No hard limit on reads, but requests should be serial (one at a time); use maxlag for non-interactive jobs; clients that strain servers may be blocked."
+      source_url: "https://www.mediawiki.org/wiki/API:Etiquette"
+    metadata_licence:
+      value: "Text content CC BY-SA 3.0 (or public domain); structured data via Wikidata is CC0"
+      source_url: "https://wikisource.org/wiki/Wikisource:Copyright_policy"
+    content_licence:
+      value: "Works must be PD or CC BY-SA 3.0 compatible; transcriptions/annotations dual-licensed CC BY-SA and GFDL; share-alike obligations apply to our derivatives."
+      per_item: true
+      source_url: "https://wikisource.org/wiki/Wikisource:Copyright_policy"
+    tos_url: "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use"
+    robots_notes: "Not read live. Use dumps rather than crawling."
+    harvest_method: "Per-language dumps for text; Wikidata links (edition items) for metadata."
+    incremental_strategy:
+      type: dump-diff
+      details: "New dump per cycle; or RecentChanges API (maxlag)."
+    place_time_fields: "Mostly via linked Wikidata items (publication date, place of publication, author); page-level metadata templates vary by language edition."
+    firecrawl_ok: false
+    firecrawl_reason: "Dumps and API exist."
+    legal_status: pending-review
+    priority: P3
+    notes: "Share-alike text means hosting copies has attribution/ShareAlike duties. Good as a text-quality layer over Gutenberg/IA scans."
+    unverified:
+      - "Per-language API and dump URLs"
+      - "approx record count, edition count"
+    last_checked: "2026-12-16"
+
+  # ---------------------------------------------------------------- library digital collections
+  - id: hathitrust
+    name: HathiTrust Digital Library (public-domain volumes)
+    homepage: https://www.hathitrust.org/
+    content_types: [digitised-books, serials, catalogue-records]
+    coverage:
+      eras: "15th century to present; public-domain subset mostly pre-1930 plus US gov docs"
+      languages: "400+ languages (unverified figure)"
+      approx_records: "unverified (about 18 million volumes overall)"
+    access_methods:
+      - {type: bulk-dump, endpoint: "Hathifiles: monthly full file and daily update files (tab-delimited, gzipped), linked from https://www.hathitrust.org/hathifiles", doc_url: "https://www.hathitrust.org/hathifiles", verified: true, notes: "Exact download base URL not shown in fetched text."}
+      - {type: api, endpoint: "Bib API https://catalog.hathitrust.org/api/volumes/ ; Data API (OAuth, restricted)", doc_url: "https://www.hathitrust.org/data", verified: false}
+    auth:
+      type: none
+      notes: "Hathifiles need none. Data API needs registered keys (unverified); do not use for bulk full text."
+      doc_url: "https://www.hathitrust.org/data"
+    rate_limit:
+      summary: "unverified (no numbers found)"
+      source_url: null
+    metadata_licence:
+      value: "CC0 1.0 for shared bibliographic metadata; attribution requested; OCLC-derived records follow WorldCat rights; some CRMS rights fields withheld"
+      source_url: "https://www.hathitrust.org/the-collection/terms-conditions/metadata-sharing-and-use-policy/"
+    content_licence:
+      value: "Per volume via rights code (pd, pdus, ic ...). pdus = public domain in US only. Page images/OCR bulk use governed by HathiTrust terms; research via HTRC."
+      per_item: true
+      source_url: "https://www.hathitrust.org/hathifiles"
+    tos_url: "https://www.hathitrust.org/the-collection/terms-conditions/"
+    robots_notes: "Not read live. Do not scrape babel.hathitrust.org page-turner pages."
+    harvest_method: "Hathifiles for metadata; store only the htid and link out to babel for reading. Full text/OCR only via an approved data agreement (HTRC)."
+    incremental_strategy:
+      type: dump-diff
+      details: "Apply the daily update files to the monthly full file."
+    place_time_fields: "MARC-derived: publication place and date (date1/date2), imprint, language, rights_date_used; place of publication is not geocoded."
+    firecrawl_ok: false
+    firecrawl_reason: "Hathifiles bulk metadata exist; babel page access is not for bulk crawling."
+    legal_status: pending-review
+    priority: P2
+    notes: "Best single source for what exists in the pre-1930 book record, with rights codes. We should not mirror page images."
+    unverified:
+      - "Hathifiles base download URL and field list"
+      - "Bib API URL and rate limits"
+      - "approx record count and language count"
+      - "tos_url (generic)"
+    last_checked: "2026-12-16"
+
+  - id: gallica
+    name: Gallica (Bibliotheque nationale de France)
+    homepage: https://gallica.bnf.fr/
+    content_types: [books, manuscripts, maps, newspapers, images, audio]
+    coverage:
+      eras: "Antiquity to 20th century; strong on 15th-19th c. French material"
+      languages: "French, Latin, others"
+      approx_records: "OAI-NUM repository: over 3 million records, updated weekly (partner collections excluded); Gallica claims more (unverified)"
+    access_methods:
+      - {type: oai-pmh, endpoint: "http://oai.bnf.fr/oai2/OAIHandler (Dublin Core; sets by typedoc, corpus, Dewey theme)", doc_url: "https://www.bnf.fr/fr/recuperer-des-notices-descriptives-de-documents-numerises-en-dublin-core-oai-num", verified: true}
+      - {type: sru, endpoint: "https://gallica.bnf.fr/SRU (search API)", doc_url: "https://api.bnf.fr/api-gallica-de-recherche", verified: false}
+      - {type: iiif, endpoint: "https://gallica.bnf.fr/iiif/ark:/12148/<id>/manifest.json", doc_url: "https://www.data.gouv.fr/dataservices/api-gallica-iiif", verified: false}
+    auth:
+      type: none
+      notes: "No key found in docs read."
+      doc_url: "https://www.bnf.fr/fr/recuperer-des-notices-descriptives-de-documents-numerises-en-dublin-core-oai-num"
+    rate_limit:
+      summary: "unverified (BnF pages read state no limits or quotas; Gallica is known to throttle heavy users, so be conservative: 1 request per second, concurrency 1)"
+      source_url: "https://www.bnf.fr/fr/conditions-de-reutilisations-des-donnees-de-la-bnf"
+    metadata_licence:
+      value: "Licence Ouverte / Open Licence (Etalab) since 2014; keep source citation and retrieval date; keep ARK identifier and responseDate in each record"
+      source_url: "https://www.bnf.fr/fr/conditions-de-reutilisations-des-donnees-de-la-bnf"
+    content_licence:
+      value: "unverified: Gallica digitised content has its own reuse terms (public domain items reusable, commercial reuse conditions apply); per-document rights field in metadata"
+      per_item: true
+      source_url: null
+    tos_url: "https://gallica.bnf.fr/edit/und/conditions-dutilisation-des-contenus-de-gallica"
+    robots_notes: "Not read live."
+    harvest_method: "OAI-PMH metadata (+ IIIF manifest by ARK) for items; images stay at Gallica (link/IIIF only)."
+    incremental_strategy:
+      type: from-date
+      details: "OAI-PMH from/until + resumptionToken, weekly refresh by repository."
+    place_time_fields: "Dublin Core dc:date, dc:coverage (spatial/temporal where present), dc:publisher (often with place), dc:language; ARK id."
+    firecrawl_ok: false
+    firecrawl_reason: "OAI-PMH, SRU and IIIF APIs exist."
+    legal_status: pending-review
+    priority: P2
+    notes: "Gallica ToS URL is from knowledge; ip-legal-crypto to review the Gallica conditions on commercial reuse."
+    unverified:
+      - "SRU and IIIF endpoints"
+      - "rate limits"
+      - "Gallica content licence / ToS URL"
+      - "robots.txt"
+    last_checked: "2026-12-16"
+
+  - id: europeana
+    name: Europeana
+    homepage: https://www.europeana.eu/
+    content_types: [cultural-heritage-objects, books, images, newspapers, maps, audio]
+    coverage:
+      eras: "All eras"
+      languages: "Multilingual (EU languages)"
+      approx_records: "unverified (about 60+ million records)"
+    access_methods:
+      - {type: api, endpoint: "https://api.europeana.eu/ (Search, Record, IIIF APIs) - docs home https://api.europeana.eu/en", doc_url: "https://api.europeana.eu/en", verified: true, notes: "Exact path https://api.europeana.eu/record/v2/search.json is from knowledge."}
+      - {type: oai-pmh, endpoint: "Europeana OAI-PMH (per dataset; for high-volume harvesting)", doc_url: "https://api.europeana.eu/en", verified: true, notes: "Endpoint URL not given on page read."}
+      - {type: bulk-dump, endpoint: "Dataset downloads (FTP/HTTP) per dataset", doc_url: "https://europeana.atlassian.net/wiki/spaces/EF/pages/2704146433", verified: true}
+      - {type: sparql, endpoint: "Europeana SPARQL", doc_url: "https://api.europeana.eu/en", verified: true}
+    auth:
+      type: api-key
+      notes: "Free key via Europeana account. Personal keys: non-production, one per user. Project keys: production. Keys are confidential."
+      doc_url: "https://europeana.eu/en/rights/terms-of-use"
+    rate_limit:
+      summary: "No numbers published. Fair use: reasonable concurrency with waits; limits may be set per request type or across APIs; breaches can lead to temporary block or key revocation. Contact api@europeana.eu."
+      source_url: "https://europeana.atlassian.net/wiki/spaces/EF/pages/2704146433"
+    metadata_licence:
+      value: "CC0 1.0 for all metadata on europeana.eu (credit encouraged)"
+      source_url: "https://europeana.eu/en/rights/terms-of-use"
+    content_licence:
+      value: "Per item via edm:rights statement (public domain mark, CC, in copyright variants); if missing, copyright applies."
+      per_item: true
+      source_url: "https://europeana.eu/en/rights/terms-of-use"
+    tos_url: "https://europeana.eu/en/rights/terms-of-use"
+    robots_notes: "Not read live."
+    harvest_method: "Per-dataset downloads/OAI-PMH for providers worth including; Search API with edm_datasetName facet for discovery. Filter by edm:rights to PD marks."
+    incremental_strategy:
+      type: from-date
+      details: "OAI-PMH from/until per set; or Search API with timestamp_update range (unverified field)."
+    place_time_fields: "EDM: edm:Place (lat/long, pref label), dcterms:spatial, edm:TimeSpan, dc:date, dcterms:created, edm:currentLocation. Richest geo/time in this list when providers supply it."
+    firecrawl_ok: false
+    firecrawl_reason: "API, OAI-PMH and dataset downloads exist."
+    legal_status: pending-review
+    priority: P2
+    notes: "Aggregator of many providers; provider-level restrictions can still apply. Possible gateway to many IIIF libraries without separate connectors."
+    unverified:
+      - "approx record count"
+      - "exact API/OAI paths"
+      - "numeric limits"
+    last_checked: "2026-12-16"
+
+  - id: bhl
+    name: Biodiversity Heritage Library (BHL)
+    homepage: https://www.biodiversitylibrary.org/
+    content_types: [digitised-books, journals, page-images, ocr, taxonomic-names]
+    coverage:
+      eras: "15th to 21st century, mostly 18th-early 20th c. natural history"
+      languages: "Multilingual (Latin, English, German, French ...)"
+      approx_records: "unverified"
+    access_methods:
+      - {type: bulk-dump, endpoint: "s3://bhl-open-data (us-east-2; no AWS account needed): JPEG2000 page images + metadata; metadata monthly, images weekly", doc_url: "https://registry.opendata.aws/bhl-open-data/", verified: true}
+      - {type: bulk-dump, endpoint: "BHL tab-separated Data Export (https://www.biodiversitylibrary.org/data/)", doc_url: "https://www.biodiversitylibrary.org/data/BHLExportSchema.doc", verified: false, notes: "The docs path was refused to our fetcher by robots rules; confirm manually."}
+      - {type: api, endpoint: "https://www.biodiversitylibrary.org/api3 (API v3)", doc_url: "https://www.biodiversitylibrary.org/docs/api3/PublicationSearch.html", verified: false}
+    auth:
+      type: api-key
+      notes: "API v3 needs a free key (from knowledge; unverified). S3 bucket needs none."
+      doc_url: "https://blog.biodiversitylibrary.org/2018/09/version-3-of-the-bhl-api-now-available"
+    rate_limit:
+      summary: "unverified"
+      source_url: null
+    metadata_licence:
+      value: "CC0 1.0 (catalogue, page-level and scientific-name data), provided as is"
+      source_url: "https://about.biodiversitylibrary.org/?p=2894"
+    content_licence:
+      value: "Public Domain, CC0 or Creative Commons; exact licence per item in the metadata files"
+      per_item: true
+      source_url: "https://registry.opendata.aws/bhl-open-data/"
+    tos_url: "https://about.biodiversitylibrary.org/help/copyright-and-reuse/"
+    robots_notes: "Our documentation fetcher was blocked by robots rules on biodiversitylibrary.org/api3 and /data/. Treat HTML paths as off-limits to crawlers; use the S3 bucket. Re-check robots.txt manually."
+    harvest_method: "S3 open-data bucket for metadata (and images if hosting is approved). API only for lookups."
+    incremental_strategy:
+      type: dump-diff
+      details: "Monthly metadata refresh; diff by item ids."
+    place_time_fields: "Publication place and year, volume/series dates, collecting event data in some items, scientific names (taxon-linked geography via names; not geocoded). Place of publication from catalogue records."
+    firecrawl_ok: false
+    firecrawl_reason: "Open S3 data and API exist; robots restrict doc paths."
+    legal_status: pending-review
+    priority: P2
+    notes: "Excellent for historic science; check each item's licence flag before hosting images or OCR."
+    unverified:
+      - "API v3 key requirement and limits"
+      - "TSV export URL"
+      - "approx record count"
+      - "tos_url"
+      - "robots.txt contents"
+    last_checked: "2026-12-16"
+
+  - id: oracc
+    name: ORACC (Open Richly Annotated Cuneiform Corpus)
+    homepage: https://oracc.museum.upenn.edu/
+    content_types: [cuneiform-transliterations, translations, lexical-glossaries, project-corpora]
+    coverage:
+      eras: "Roughly 3rd millennium BCE to 1st millennium CE (Sumerian, Akkadian etc.)"
+      languages: "Sumerian, Akkadian, Hittite, others; English translations"
+      approx_records: "unverified"
+    access_methods:
+      - {type: bulk-dump, endpoint: "Per project JSON zip (see manifest.json key 'everything', e.g. /<project>/json.zip); project list at /projects.json and /projectlist.json on an Oracc server", doc_url: "https://oracc.museum.upenn.edu/doc/opendata/json/", verified: true, notes: "Full zip URL pattern presumed, not spelled out in docs."}
+    auth:
+      type: none
+      notes: "None found."
+      doc_url: "https://oracc.museum.upenn.edu/doc/opendata/"
+    rate_limit:
+      summary: "unverified"
+      source_url: null
+    metadata_licence:
+      value: "CC BY-SA 3.0 (site footer); individual projects may state their own licence (unverified)"
+      source_url: "https://oracc.museum.upenn.edu/doc/opendata/json/"
+    content_licence:
+      value: "CC BY-SA 3.0 site-wide default; per-project licences must be read from project metadata."
+      per_item: true
+      source_url: "https://oracc.museum.upenn.edu/doc/opendata/json/"
+    tos_url: "https://oracc.museum.upenn.edu/doc/about/"
+    robots_notes: "Not read live."
+    harvest_method: "Fetch projects.json, then download each public project's JSON zip (polite, sequential, ETag/Last-Modified)."
+    incremental_strategy:
+      type: etag
+      details: "Conditional GET per project zip; compare manifest.json."
+    place_time_fields: "Text metadata: provenience (find-site), period (e.g. Ur III, Neo-Assyrian), genre, dates, museum number. Period/provenience are controlled strings, to be mapped to Wikidata/Pleiades."
+    firecrawl_ok: false
+    firecrawl_reason: "Bulk JSON downloads documented."
+    legal_status: pending-review
+    priority: P1
+    notes: "ShareAlike licence applies to hosted derivatives. Pair with CDLI for artifact-level records. Verify tos_url (guessed) before sign-off."
+    unverified:
+      - "approx record count"
+      - "rate limits"
+      - "per-project licences"
+      - "json.zip URL pattern"
+      - "tos_url"
+      - "robots.txt"
+    last_checked: "2026-12-16"
+
+  - id: cdli
+    name: Cuneiform Digital Library Initiative (CDLI)
+    homepage: https://cdli.earth/
+    content_types: [artifact-catalogue, transliterations, translations, images, publications]
+    coverage:
+      eras: "c. 3350 BCE to 1st century CE"
+      languages: "Sumerian, Akkadian, Elamite, Hittite and others"
+      approx_records: "unverified (about 500,000 catalogued artifacts)"
+    access_methods:
+      - {type: api, endpoint: "https://cdli.earth/ REST by content negotiation (JSON, JSON-LD, RDF, CSV/TSV, C-ATF, CoNLL-U)", doc_url: "https://cdli.earth/docs/api", verified: true, notes: "Docs give relative paths only, no base path or limits."}
+      - {type: sparql, endpoint: "CDLI SPARQL interface", doc_url: "https://cdli.earth/docs/sparql-interface", verified: false}
+      - {type: bulk-dump, endpoint: "https://github.com/cdli-gh/data (catalogue metadata and transliterations dump; page says last updated 2023-10-11)", doc_url: "https://cdli.earth/docs/data-and-tools-list", verified: true, notes: "Stale; ask CDLI for a current dump."}
+    auth:
+      type: none
+      notes: "Not mentioned in API docs."
+      doc_url: "https://cdli.earth/docs/api"
+    rate_limit:
+      summary: "unverified"
+      source_url: null
+    metadata_licence:
+      value: "unverified (terms page does not state a licence for catalogue data; historically described as CC0 on the old site; confirm)"
+      source_url: "https://cdli.earth/terms-of-use"
+    content_licence:
+      value: "Transliterations/translations: freely copied, aggregated and re-used per academic practice, cite CDLI. Photographs belong to owning institutions; non-commercial only; line art belongs to publication authors."
+      per_item: true
+      source_url: "https://cdli.earth/terms-of-use"
+    tos_url: "https://cdli.earth/terms-of-use"
+    robots_notes: "Not read live."
+    harvest_method: "Request a current full dump from CDLI (recommended); otherwise API list exports with content negotiation, sequentially. Do not hotlink or host images."
+    incremental_strategy:
+      type: dump-diff
+      details: "Periodic dump comparison by artifact id (P-number); API date-modified filters unverified."
+    place_time_fields: "provenience (ancient site, often with modern location), period, date_of_origin (regnal year/month), excavation number, collection/museum; linked to geo via site names."
+    firecrawl_ok: false
+    firecrawl_reason: "API and dump exist."
+    legal_status: pending-review
+    priority: P1
+    notes: "Image rights are the main legal risk: metadata and text only; link out for photos. Contact CDLI for a data agreement."
+    unverified:
+      - "metadata licence"
+      - "rate limits, auth"
+      - "approx record count"
+      - "SPARQL endpoint URL"
+      - "robots.txt"
+    last_checked: "2026-12-16"
+
+  - id: internet-archive
+    name: Internet Archive (public-domain texts)
+    homepage: https://archive.org/
+    content_types: [digitised-books, serials, ocr-text, images, audio, video]
+    coverage:
+      eras: "All eras; PD texts mostly pre-1930"
+      languages: "Multilingual"
+      approx_records: "unverified (tens of millions of texts)"
+    access_methods:
+      - {type: api, endpoint: "Scrape API https://archive.org/services/search/v1/scrape (deep paging, cursor); Advanced Search https://archive.org/advancedsearch.php; Metadata API https://archive.org/metadata/<id>", doc_url: "https://archive.org/developers/internetarchive/updates.html", verified: false, notes: "The changelog confirms Scrape API, Advanced Search and Retry-After handling; URLs are from knowledge."}
+      - {type: bulk-dump, endpoint: "Per-item file downloads (/download/<id>/); S3-like API (ias3)", doc_url: "https://archive.org/developers/", verified: false}
+    auth:
+      type: none-recommended-key
+      notes: "Reading public items needs none; IA-S3 keys supported for search (changelog). Official client: internetarchive Python library."
+      doc_url: "https://archive.org/developers/internetarchive/updates.html"
+    rate_limit:
+      summary: "No numbers found. Clients must honour Retry-After on rate-limited responses (client changelog v5.6.0). A 'Bots, LLMs, and Automated Access' page exists but could not be fetched."
+      source_url: "https://archive.org/developers/internetarchive/updates.html"
+    metadata_licence:
+      value: "unverified (IA asserts no new copyright over database material; item metadata is uploader-supplied)"
+      source_url: "https://archive.org/developers/"
+    content_licence:
+      value: "Per item: use licenseurl / rights fields; only items marked public domain or open licence may be hosted. Many items are in copyright or lending-only."
+      per_item: true
+      source_url: null
+    tos_url: "https://archive.org/about/terms.php"
+    robots_notes: "Not read live. terms.php returned only a JavaScript shell to our fetcher, so ToS text is not verified."
+    harvest_method: "Scrape API query restricted to mediatype:texts with explicit licenseurl or date < cut-off and not lending-restricted (collection:inlibrary excluded); metadata only first."
+    incremental_strategy:
+      type: from-date
+      details: "Scrape API sorted/filtered on addeddate/updatedate."
+    place_time_fields: "date, year, publisher (with place), coverage, language, subject; no geocoded field."
+    firecrawl_ok: false
+    firecrawl_reason: "APIs exist; ToS not verified; bulk HTML crawling not appropriate."
+    legal_status: pending-review
+    priority: P2
+    notes: "Never ingest lending-library (borrowable) books or anything uploaded without clear PD status. Copyright status is unreliable at item level; use independent date and country rules."
+    unverified:
+      - "API URLs and limits"
+      - "ToS text"
+      - "metadata licence"
+      - "robots.txt"
+      - "approx record count"
+    last_checked: "2026-12-16"
+
+  # ---------------------------------------------------------------- IIIF libraries
+  - id: wellcome
+    name: Wellcome Collection
+    homepage: https://wellcomecollection.org/
+    content_types: [catalogue-works, digitised-books, manuscripts, images, archives]
+    coverage:
+      eras: "Medieval to 20th century (medicine, health, life sciences)"
+      languages: "English, Latin, many others"
+      approx_records: "unverified (works.json.gz snapshot is 1.5 GB gzipped, images 32 MB)"
+    access_methods:
+      - {type: bulk-dump, endpoint: "https://data.wellcomecollection.org/catalogue/v2/works.json.gz and images.json.gz (line-delimited JSON, daily)", doc_url: "https://developers.wellcomecollection.org/docs/datasets", verified: true}
+      - {type: api, endpoint: "Catalogue API (no sign-up) - reference https://developers.wellcomecollection.org/api/catalogue", doc_url: "https://developers.wellcomecollection.org/docs/catalogue", verified: true, notes: "Base URL not on page read (api.wellcomecollection.org/catalogue/v2 from knowledge)."}
+      - {type: iiif, endpoint: "IIIF Image API for open images (docs say Presentation API not yet available)", doc_url: "https://developers.wellcomecollection.org/docs/iiif", verified: true}
+    auth:
+      type: none
+      notes: "No sign-up or authentication required."
+      doc_url: "https://developers.wellcomecollection.org/docs/catalogue"
+    rate_limit:
+      summary: "unverified (not stated; contact digital@wellcomecollection.org). Prefer the daily snapshot to avoid API load."
+      source_url: "https://developers.wellcomecollection.org/docs/datasets"
+    metadata_licence:
+      value: "CC0 for data Wellcome created; data not created by Wellcome is not CC0; per-work licensing still being clarified. Site content CC BY 4.0."
+      source_url: "https://developers.wellcomecollection.org/docs/catalogue"
+    content_licence:
+      value: "Images licensed as openly as possible, respect the licence on each image (many PDM / CC BY)."
+      per_item: true
+      source_url: "https://developers.wellcomecollection.org/docs/iiif"
+    tos_url: "https://wellcomecollection.org/about-us/terms-of-use"
+    robots_notes: "Not read live (host blocked by session allow-list)."
+    harvest_method: "Daily snapshot works.json.gz; IIIF Image API for open images only if hosting approved."
+    incremental_strategy:
+      type: dump-diff
+      details: "Daily snapshot; compare record ids/updated timestamps."
+    place_time_fields: "production dates and places (production.places, production.dates), subjects, language; archive hierarchy."
+    firecrawl_ok: false
+    firecrawl_reason: "Snapshot and API exist."
+    legal_status: pending-review
+    priority: P1
+    notes: "Cleanest metadata terms among the IIIF libraries; check non-Wellcome-created data per record."
+    unverified:
+      - "rate limits"
+      - "catalogue API base URL"
+      - "IIIF Presentation availability (docs page may be stale)"
+      - "tos_url"
+      - "robots.txt"
+    last_checked: "2026-12-16"
+
+  - id: e-codices
+    name: e-codices (Virtual Manuscript Library of Switzerland)
+    homepage: https://www.e-codices.unifr.ch/
+    content_types: [manuscripts, manuscript-descriptions, images]
+    coverage:
+      eras: "Early medieval to early modern"
+      languages: "Latin, German, French, Italian, others"
+      approx_records: "unverified"
+    access_methods:
+      - {type: oai-pmh, endpoint: "e-codices.ch/oai (Dublin Core; de/en/fr/it)", doc_url: "https://e-codices.ch/en/info/terms", verified: true, notes: "Full base URL not stated on page read."}
+      - {type: iiif, endpoint: "IIIF manifests per manuscript (URL pattern unverified)", doc_url: "https://e-codices.ch/en/info/terms", verified: false}
+    auth:
+      type: none
+      notes: "None stated."
+      doc_url: "https://e-codices.ch/en/info/terms"
+    rate_limit:
+      summary: "unverified"
+      source_url: null
+    metadata_licence:
+      value: "Generally CC BY 3.0 with citation; some descriptions carry extra limits. OAI metadata and previews released free and marked public domain."
+      source_url: "https://e-codices.ch/en/info/terms"
+    content_licence:
+      value: "Images: Public Domain Mark items unrestricted; others CC BY-NC 3.0; commercial use needs owning library's permission"
+      per_item: true
+      source_url: "https://e-codices.ch/en/info/terms"
+    tos_url: "https://e-codices.ch/en/info/terms"
+    robots_notes: "Not read live (host blocked by session allow-list)."
+    harvest_method: "OAI-PMH metadata first; IIIF manifests for items marked PDM/CC; link out for images otherwise."
+    incremental_strategy:
+      type: from-date
+      details: "OAI-PMH from/until; manifest diff as fallback."
+    place_time_fields: "Manuscript origin place, date (dated/undated, century), holding library (Swiss city), scribe/provenance in TEI descriptions."
+    firecrawl_ok: false
+    firecrawl_reason: "OAI-PMH exists."
+    legal_status: pending-review
+    priority: P1
+    notes: "Good medieval place/time data and explicit OAI route."
+    unverified:
+      - "IIIF endpoint pattern"
+      - "OAI base URL path"
+      - "rate limits"
+      - "approx record count"
+      - "robots.txt"
+    last_checked: "2026-12-16"
+
+  - id: loc
+    name: Library of Congress (loc.gov)
+    homepage: https://www.loc.gov/
+    content_types: [books, maps, manuscripts, photographs, newspapers, audio]
+    coverage:
+      eras: "All eras; strong on Americana"
+      languages: "Multilingual"
+      approx_records: "unverified"
+    access_methods:
+      - {type: api, endpoint: "loc.gov JSON/YAML API (append fo=json to loc.gov URLs)", doc_url: "https://www.loc.gov/apis/", verified: true}
+      - {type: iiif, endpoint: "Image Services (IIIF Image API compliant)", doc_url: "https://www.loc.gov/apis/micro-services/image-services/", verified: true}
+      - {type: bulk-dump, endpoint: "LC Labs data sets at https://data.labs.loc.gov/", doc_url: "https://data.labs.loc.gov/learn/", verified: false}
+    auth:
+      type: none
+      notes: "No key found."
+      doc_url: "https://www.loc.gov/apis/"
+    rate_limit:
+      summary: "JSON/YAML API: 20 req/min (block 1 h). Text services 150/min, Image services 150/min, Streaming 60/min (each blocks 1 h). /storage-services/ media 150/min. MARCXML on lccn.loc.gov 30/min (block 72 h, timer resets on requests). Limits may drop under load; 429 or CAPTCHA can appear below these rates."
+      source_url: "https://www.loc.gov/apis/json-and-yaml/working-within-limits/"
+    metadata_licence:
+      value: "US Government work (public domain) per page note; rights vary per item"
+      source_url: "https://www.loc.gov/apis/"
+    content_licence:
+      value: "Per item rights statements; many items public domain, many with unknown or restricted status"
+      per_item: true
+      source_url: null
+    tos_url: "https://www.loc.gov/legal/"
+    robots_notes: "Not read live. LoC says API preferred over scraping."
+    harvest_method: "Prefer LC Labs bulk data sets; API at no more than 20 per minute (use 10 per minute margin)."
+    incremental_strategy:
+      type: from-date
+      details: "API date filters (unverified) or bulk set versions."
+    place_time_fields: "location, date, subject_headings, coverage fields; geocoded for maps and some photo sets."
+    firecrawl_ok: false
+    firecrawl_reason: "API and bulk data exist; strict blocking policy."
+    legal_status: pending-review
+    priority: P2
+    notes: "Blocks last 1h to 72h; a connector bug could ban our IP. Stay far below limits."
+    unverified:
+      - "approx record count"
+      - "metadata licence (US Gov wording only a page note)"
+      - "tos_url"
+      - "LC Labs bulk-set list"
+      - "robots.txt"
+    last_checked: "2026-12-16"
+
+  - id: bodleian
+    name: Digital Bodleian (Bodleian Libraries)
+    homepage: https://digital.bodleian.ox.ac.uk/
+    content_types: [manuscripts, early-printed-books, maps, images]
+    coverage:
+      eras: "Ancient to modern; strong on medieval Western and Oriental manuscripts"
+      languages: "Latin, Hebrew, Arabic, English, many others"
+      approx_records: "unverified"
+    access_methods:
+      - {type: iiif, endpoint: "GET /iiif/manifest/<manifest_id>.json (Presentation v2.1 default; v3 via Accept header); /iiif/collection/top; /iiif/collection/all (very large); /iiif/collection/<id>", doc_url: "https://digital.bodleian.ox.ac.uk/developer/iiif", verified: true, notes: "Manifests are served from iiif.bodleian.ox.ac.uk per search results."}
+    auth:
+      type: none
+      notes: "None described. For significant harvesting, contact digital support or put an email in the User-Agent."
+      doc_url: "https://digital.bodleian.ox.ac.uk/developer/iiif"
+    rate_limit:
+      summary: "No numbers in the API spec. Asks harvesters of many manifests to contact them or add an email to the User-Agent; images must not be downloaded and re-hosted."
+      source_url: "https://digital.bodleian.ox.ac.uk/developer/iiif"
+    metadata_licence:
+      value: "unverified (not stated on terms page)"
+      source_url: "https://digital.bodleian.ox.ac.uk/terms/"
+    content_licence:
+      value: "Most images CC BY-NC 4.0; some items have own restrictions or belong to colleges; commercial use needs permission; keep shelfmark, institution and notices"
+      per_item: true
+      source_url: "https://digital.bodleian.ox.ac.uk/terms/"
+    tos_url: "https://digital.bodleian.ox.ac.uk/terms/"
+    robots_notes: "Not read live (host blocked by session allow-list)."
+    harvest_method: "Manifest-only harvest from collection listings (no image download); email the Bodleian digital team first."
+    incremental_strategy:
+      type: manifest-diff
+      details: "Re-list /iiif/collection/all and diff manifest IDs plus manifest modified metadata; no change feed documented."
+    place_time_fields: "IIIF manifest metadata: date, place of origin and shelfmark labels (free text; varies by collection). Medieval catalogue (medieval.bodleian.ox.ac.uk) holds richer TEI."
+    firecrawl_ok: false
+    firecrawl_reason: "IIIF API exists."
+    legal_status: pending-review
+    priority: P2
+    notes: "CC BY-NC means no hosting of images in a commercial product; metadata/links only until ip-legal-crypto rules."
+    unverified:
+      - "metadata licence"
+      - "rate limits"
+      - "approx record count"
+      - "robots.txt"
+    last_checked: "2026-12-16"
+
+  - id: british-library
+    name: British Library (digitised manuscripts and collections)
+    homepage: https://www.bl.uk/
+    content_types: [manuscripts, books, maps, images]
+    coverage:
+      eras: "Ancient to modern"
+      languages: "Multilingual"
+      approx_records: "unverified"
+    access_methods:
+      - {type: iiif, endpoint: "IIIF manifests for digitised manuscripts (URL pattern unverified); Endangered Archives Programme manifests at eap.bl.uk/archive-file/<ref>/manifest", doc_url: "https://eap.bl.uk/archive-file/EAP310-4-1-14/manifest", verified: false}
+      - {type: bulk-dump, endpoint: "BL open data (https://data.bl.uk)", doc_url: null, verified: false}
+    auth:
+      type: none
+      notes: "unverified"
+      doc_url: null
+    rate_limit:
+      summary: "unverified"
+      source_url: null
+    metadata_licence:
+      value: "unverified"
+      source_url: null
+    content_licence:
+      value: "unverified; many digitised manuscripts are public domain but reuse terms vary (see BL digitised manuscripts page)"
+      per_item: true
+      source_url: "https://bl.uk/research/digitised-manuscripts"
+    tos_url: null
+    robots_notes: "Not checked."
+    harvest_method: "Defer until ip-legal-crypto and a BL contact confirm a route; likely a data-agreement conversation."
+    incremental_strategy:
+      type: none
+      details: "To be decided."
+    place_time_fields: "unverified (manifest metadata; catalogue records carry origin/date)"
+    firecrawl_ok: false
+    firecrawl_reason: "Terms and access routes not verified; do not crawl."
+    legal_status: pending-review
+    priority: P3
+    notes: "Little could be verified. Treat as a research task, not a connector."
+    unverified:
+      - "all access endpoints, rate limit, licences, ToS, robots.txt, record count"
+    last_checked: "2026-12-16"
+
+  - id: digivatlib
+    name: DigiVatLib (Biblioteca Apostolica Vaticana)
+    homepage: https://digi.vatlib.it/
+    content_types: [manuscripts, early-printed-books, images]
+    coverage:
+      eras: "Antiquity to early modern"
+      languages: "Latin, Greek, Hebrew, Arabic, others"
+      approx_records: "unverified"
+    access_methods:
+      - {type: iiif, endpoint: "https://digi.vatlib.it/iiif/<shelfmark>/manifest.json (pattern from knowledge)", doc_url: "https://digi.vatlib.it/", verified: false, notes: "The site uses IIIF; page read gives no manifest details."}
+    auth:
+      type: none
+      notes: "unverified"
+      doc_url: null
+    rate_limit:
+      summary: "unverified"
+      source_url: null
+    metadata_licence:
+      value: "unverified"
+      source_url: null
+    content_licence:
+      value: "All rights reserved: site footer says neither text nor images may be reproduced without Vatican Library authorisation"
+      per_item: false
+      source_url: "https://digi.vatlib.it/"
+    tos_url: "https://digi.vatlib.it/"
+    robots_notes: "Not checked. A community thread reports a forbidden response to IIIF clients (unverified)."
+    harvest_method: "Do not harvest. Propose a data agreement with the Biblioteca Apostolica Vaticana; until then, link out only."
+    incremental_strategy:
+      type: none
+      details: "Not applicable."
+    place_time_fields: "Manifest metadata (dates, origin) if agreement obtained."
+    firecrawl_ok: false
+    firecrawl_reason: "Footer prohibits reproduction without authorisation; no documented API; do not crawl."
+    legal_status: pending-review
+    priority: P3
+    notes: "Included as the notable Vatican source; expected outcome is needs-agreement. Other notable IIIF holders not yet registered: Bayerische Staatsbibliothek (digitale-sammlungen.de sits behind Anubis bot protection, so no crawling; ask for agreement), Cambridge Digital Library, Harvard, Yale."
+    unverified:
+      - "manifest URL pattern, rate limits, metadata licence, robots.txt, record count"
+    last_checked: "2026-12-16"

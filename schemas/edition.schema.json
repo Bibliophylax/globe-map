@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.globe-map.example/edition.schema.json",
+  "title": "Edition (Manifestation)",
+  "description": "A published/realised form of a Work (FRBR Manifestation, BIBFRAME Instance). The optional Expression layer (translation, transliteration, critical edition) is embedded as 'expression' and promoted to its own table only when several editions share it.",
+  "type": "object",
+  "required": ["id", "work_id", "title", "places", "time", "provenance"],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/id_edition" },
+    "work_id": { "$ref": "common.schema.json#/$defs/id_work" },
+    "expression": {
+      "type": "object",
+      "required": ["expression_type", "language"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id_expression" },
+        "expression_type": { "enum": ["original", "translation", "transliteration", "transcription", "critical_edition", "abridgement"] },
+        "language": { "$ref": "common.schema.json#/$defs/lang" },
+        "script": { "$ref": "common.schema.json#/$defs/script" },
+        "contributors": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["agent_id", "role"],
+            "properties": { "agent_id": { "$ref": "common.schema.json#/$defs/id_agent" }, "role": { "type": "string", "pattern": "^[a-z]{3}$" } }
+          }
+        },
+        "translation_of_expression_id": { "$ref": "common.schema.json#/$defs/id_expression" }
+      }
+    },
+    "title": { "type": "string", "minLength": 1 },
+    "edition_statement": { "type": "string" },
+    "publisher_agent_ids": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id_agent" } },
+    "container": {
+      "type": "object",
+      "description": "Journal/series/volume for articles and chapters.",
+      "properties": {
+        "title": { "type": "string" },
+        "issn": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{3}[0-9X]$" },
+        "volume": { "type": "string" },
+        "issue": { "type": "string" },
+        "pages": { "type": "string" }
+      }
+    },
+    "carrier": { "enum": ["print", "manuscript", "clay_tablet", "born_digital", "microform", "other"] },
+    "identifiers": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/identifier" } },
+    "languages": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/lang" } },
+    "places": { "type": "array", "minItems": 1, "items": { "$ref": "place.schema.json#/$defs/place_assertion" } },
+    "time": { "type": "array", "minItems": 1, "items": { "$ref": "timespan.schema.json" } },
+    "provenance": { "type": "array", "minItems": 1, "items": { "$ref": "provenance.schema.json" } },
+    "note": { "type": "string" }
+  }
+}
