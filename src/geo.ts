@@ -42,10 +42,8 @@ function globeRaw(P: number): Raw {
 export interface ZoomState { k: number; x: number; y: number }
 export const isIdentity = (z: ZoomState) => z.k < 1.001 && Math.abs(z.x) < 0.5 && Math.abs(z.y) < 0.5;
 
-/** Scale of the flat map: its flat top and bottom (the poles) touch the top and bottom of the screen; on a narrow screen the sides run off and can be panned to. */
-export const fitFlat = (s: Size) => s.h / (2 * flatRaw(0, Math.PI / 2)[1]);
-/** Half the width of the flat map at zoom 1, in px. */
-export const flatHalfWidth = (s: Size) => fitFlat(s) * flatRaw(Math.PI, 0)[0];
+export const fitFlat = (s: Size) =>
+  geoProjection(flatRaw).fitExtent([[28, 28], [s.w - 28, s.h - 28]], { type: 'Sphere' }).scale();
 
 export const flatProjection = (s: Size, z: ZoomState): GeoProjection =>
   geoProjection(flatRaw)
