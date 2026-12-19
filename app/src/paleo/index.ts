@@ -37,7 +37,7 @@ export const loadIndex = (): Promise<Index> => (index ??= fetch(`${BASE}/index.j
 // ---- image decoding --------------------------------------------------------------------------------------------------------------
 async function decode(url: string, signal?: AbortSignal): Promise<Field | null> {
   const r = await fetch(url, { signal });
-  if (!r.ok) return null;
+  if (!r.ok || !r.headers.get('content-type')?.startsWith('image/')) return null;   // missing file (a dev server answers with its page)
   const bmp = await createImageBitmap(await r.blob());
   const cv = new OffscreenCanvas(bmp.width, bmp.height);
   const g = cv.getContext('2d', { willReadFrequently: true })!;

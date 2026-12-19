@@ -160,7 +160,7 @@ def build_biome(ice26):
     t = np.array(d["time"][:]); lat = np.array(d["latitude"][:] if "latitude" in d.variables else d["lat"][:])
     kas = []
     for i, ti in enumerate(t):
-        ka = round(-float(ti) / 1000, 3)
+        ka = round(-float(ti) / 1000, 3) + 0.0                   # + 0.0: no "-0" file name for today
         if ka < 0 or ka > MAX_KA: continue
         b = np.array(d["biome"][i], dtype=np.float32)
         if lat[0] < lat[-1]: b = b[::-1]
