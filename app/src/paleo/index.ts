@@ -224,4 +224,3 @@ export function mosaicNow(ka: number, z: number, onReady: () => void): Mosaic | 
   mosaic(ka, z).then((mm) => { ready.set(key, mm); if (ready.size > 4) ready.delete(ready.keys().next().value!); onReady(); }).catch(() => {});
   return [...ready.values()].pop() ?? null;
 }
-(globalThis as unknown as { __paleo: unknown }).__paleo = { renderTile, yearGrid };

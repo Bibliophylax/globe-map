@@ -15,7 +15,10 @@ for k in $(seq 0 0.5 21) 22 23 24 25 26; do k=${k%.0}
 done
 # ETOPO 2022 60 arc-second surface elevation (NOAA NCEI), via NOAA's ERDDAP in 16 blocks of 45 x 90 deg (~60 MB each)
 E=https://oceanwatch.pifsc.noaa.gov/erddap/griddap/ETOPO_2022_v1_60s.nc
+# (the grid's outermost points sit just inside +-90 / +-180, and ERDDAP refuses bounds outside the grid: hence 89.99 / 179.99)
 for la in -90 -45 0 45; do for lo in -180 -90 0 90; do
-  get "$E?z%5B($la):1:($((la + 45)))%5D%5B($lo):1:($((lo + 90)))%5D" "ETOPO_2022_60s_${la}_${lo}.nc"
+  a=$la; b=$((la + 45)); c=$lo; d=$((lo + 90))
+  [ "$a" = -90 ] && a=-89.99; [ "$b" = 90 ] && b=89.99; [ "$c" = -180 ] && c=-179.99; [ "$d" = 180 ] && d=179.99
+  get "$E?z%5B($a):1:($b)%5D%5B($c):1:($d)%5D" "ETOPO_2022_60s_${la}_${lo}.nc"
 done; done
 ls -la

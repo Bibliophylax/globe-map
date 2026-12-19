@@ -42,7 +42,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       dragRotate: false, pitchWithRotate: false, keyboard: false, // mouse only
       attributionControl: false, canvasContextAttributes: { antialias: true },
     });
-    mapRef.current = map; (globalThis as unknown as { __map: unknown }).__map = map; map.on('error', (e) => console.log('maperr', String(e.error)));
+    mapRef.current = map;
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
     map.on('style.load', () => map.setProjection({ type: 'globe' }));
