@@ -91,7 +91,7 @@ def build_tiles():
         nc = netCDF4.Dataset(p)
         la = np.array(nc["latitude" if "latitude" in nc.variables else "lat"][:]); lo = np.array(nc["longitude" if "longitude" in nc.variables else "lon"][:])
         v = np.array(nc["z"][:], dtype=np.float32)
-        r = np.clip(np.floor((90 - la) * 60 + 1e-6).astype(int), 0, 10799); c = np.clip(np.floor((lo + 180) * 60 + 1e-6).astype(int), 0, 21599)
+        r = np.clip(np.floor((90 - la) * 60 + 1e-6).astype(int), 0, 10799); c = np.clip(np.floor(((lo + 180) % 360) * 60 + 1e-6).astype(int), 0, 21599)   # ERDDAP longitudes run 0..360
         z[np.ix_(r, c)] = v
     print("etopo", z.shape, float(z.min()), float(z.max()), flush=True)
     # sea floor shading (light from the north-west) for today's sea, so land the lower sea exposes has relief; in row blocks to spare memory
