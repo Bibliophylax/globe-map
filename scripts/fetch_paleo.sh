@@ -2,7 +2,7 @@
 # Downloads the Paleo Earth sources into $SRC (default paleo-src) for scripts/build_paleo.py. ~2 GB, mostly Beyer et al. 2020.
 set -euo pipefail
 SRC=${SRC:-paleo-src}; mkdir -p "$SRC"; cd "$SRC"
-get() { [ -s "$2" ] && return 0; curl -fsSL --retry 4 --retry-delay 10 --max-time 3600 -o "$2.part" "$1"; mv -f "$2.part" "$2"; echo "got $2"; }
+get() { [ -s "$2" ] && return 0; code=$(curl -sSL --retry 4 --retry-delay 10 --max-time 3600 -o "$2.part" -w "%{http_code}" "$1"); if [ "$code" != 200 ]; then echo "HTTP $code for $1"; head -c 600 "$2.part"; echo; exit 1; fi; mv -f "$2.part" "$2"; echo "got $2"; }
 # NASA Blue Marble Next Generation with topography, August 2004, 21600x10800 (public domain)
 get "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/august/world.topo.200408.3x21600x10800.jpg" world.topo.200408.3x21600x10800.jpg
 # Spratt & Lisiecki 2016 sea-level stack (NOAA paleo archive)
