@@ -39,8 +39,7 @@ jobs:
         with:
           path: app/public/paleo
           key: paleo-${{ hashFiles('scripts/build_paleo.py', 'scripts/fetch_paleo.sh') }}
-      - if: steps.paleo.outputs.cache-hit != 'true'
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - if: steps.paleo.outputs.cache-hit != 'true'
@@ -49,6 +48,11 @@ jobs:
           pip install numpy netCDF4 pillow
           SRC=$RUNNER_TEMP/paleo-src scripts/fetch_paleo.sh
           SRC=$RUNNER_TEMP/paleo-src OUT=app/public/paleo python scripts/build_paleo.py
+      # satellite texture per biome, picked from the photo (about a minute, so it is rebuilt every time)
+      - working-directory: .
+        run: |
+          pip install numpy pillow
+          OUT=app/public/paleo python scripts/build_paleo_textures.py
       # Pages serves a project site under /<repo>/ (empty with a custom domain); Vite needs that as its base.
       - run: npm run build
         env:

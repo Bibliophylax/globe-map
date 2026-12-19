@@ -144,9 +144,11 @@ from the edge, the rotation eases to the central meridian). Going back is the re
 
 A realistic Earth for any year of the last 120,000 years, composed tile by tile in the browser (`app/src/paleo/`): today's
 Blue Marble photo, a detailed elevation band (ETOPO 2022) cut at the year's sea level (Spratt & Lisiecki 2016, plus ICE-6G_C's
-land uplift pattern for 0-26 ka), the ice sheets (ICE-6G_C, then Beyer et al. 2020) and the vegetation (Beyer biomes, used only to
-recolour the photo where the biome differed from today, with soft edges). The data is not in git: `scripts/fetch_paleo.sh` downloads
+land uplift pattern for 0-26 ka), the ice sheets (ICE-6G_C, then Beyer et al. 2020) and the vegetation (Beyer biomes). Where a biome
+differed from today, the land gets real satellite texture of that biome from the nearest present-day region where it grows:
+`scripts/build_paleo_textures.py` picks up to four clean 128 px windows of the z6 photo per biome (`paleo/tex/atlas.jpg` + `.json`,
+~140 KB), and the compositor mixes them with wavy, noise-shifted edges and keeps the photo's own relief shading on top. The data is not in git: `scripts/fetch_paleo.sh` downloads
 the sources (~2 GB) and `scripts/build_paleo.py` writes `app/public/paleo/` (~90 MB). The Pages workflow does both once and caches
-the result until either script changes; `.github/workflows/paleo-data.yml` builds it on branches and prints a character map per age
+the result until either script changes (the texture atlas is rebuilt every run, about a minute); `.github/workflows/paleo-data.yml` builds it on branches and prints a character map per age
 (`scripts/check_paleo.mjs`) as a smoke test. Locally: `SRC=paleo-src scripts/fetch_paleo.sh && SRC=paleo-src python scripts/build_paleo.py`.
 On Parchment, Physical features keeps the drawn vector earth (`app/src/layers/earth.ts`).

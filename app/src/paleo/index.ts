@@ -4,32 +4,25 @@ import * as maplibregl from 'maplibre-gl';
  *  - today's satellite photo (NASA Blue Marble; today's sea already replaced by shaded sea floor) and a detailed elevation band,
  *  - the sea level of that year (Spratt & Lisiecki 2016), plus the ICE-6G land uplift/sinking pattern for the last 26 ka,
  *  - the ice sheets (ICE-6G to 26 ka, Beyer et al. 2020 before) and the vegetation (Beyer et al. 2020 biomes, 0.5 deg).
- *  The coarse data only decides *where* the photo is recoloured (soft, blended edges); the detail always comes from the photo,
- *  so there are no pixel blocks. Data: scripts/build_paleo.py -> public/paleo/. */
+ *  Where the vegetation differed from today, the land is drawn with real satellite texture of the same biome, borrowed from the
+ *  nearest present-day region where it grows (paleo/tex, scripts/build_paleo_textures.py), with wavy natural edges and the
+ *  photo's own relief shading kept on top. So the coarse data never shows as pixel blocks.
+ *  Data: scripts/build_paleo.py and scripts/build_paleo_textures.py -> public/paleo/. */
 
 interface Index { sea: [number, number][]; ice6g: number[]; biome: number[]; elev: [number, number]; zmax: number }
 interface Field { w: number; h: number; d: Uint8ClampedArray }
-/** Everything a tile needs for one year, on the 0.5 deg grid: land offset (m), ice (0-1), vegetation colour and recolour strength. */
-interface YearGrid { ka: number; offset: Float32Array; ice: Float32Array; veg: Float32Array /* r,g,b,strength */ }
+/** Everything a tile needs for one year, on the 0.5 deg grid: land offset (m), ice (0-1), the biome of the two eras around it
+ *  (blended by t) and today's biome. */
+interface YearGrid { ka: number; offset: Float32Array; ice: Float32Array; ca: Uint8Array; cb: Uint8Array; t: number; now: Uint8Array }
+interface Atlas { size: number; cols: number; analogs: Record<string, [number, number, number][]>; fallback: Record<string, number> }
+/** One texture window per analog region, with its mip levels (level L: size >> L, RGB). */
+interface Tex { atlas: Atlas; mips: Uint8Array[][] /* slot -> level */; cls: Int16Array /* biome -> texture class or -1 */ }
 
 const BASE = `${import.meta.env.BASE_URL}paleo`;
 const GW = 720, GH = 360, T = 256;
 
-/** Realistic, satellite-like colours for Beyer's biome classes (Beyer et al. 2020, table 1: 1-11 forests, 12-18 woodland/savanna/shrub,
- *  19-22 grass/steppe and dry shrub, 23-26 tundra, 27 desert, 28 ice). */
-const BIOME: Record<number, [number, number, number]> = {};
-const set = (ids: number[], c: [number, number, number]) => ids.forEach((i) => (BIOME[i] = c));
-set([1, 2, 3], [34, 62, 28]);          // tropical forests
-set([4, 5, 6, 7], [44, 70, 34]);       // temperate broadleaf / mixed
-set([8, 9, 10, 11], [38, 58, 34]);     // conifer and boreal
-set([12, 16, 17, 18], [92, 98, 52]);   // woodland, savanna
-set([13, 14, 15], [120, 112, 72]);     // shrubland
-set([19, 20, 22], [140, 132, 82]);     // grass, steppe
-set([21], [156, 136, 96]);             // dry shrub
-set([23, 24, 25, 26], [112, 108, 90]); // tundra
-set([27], [198, 172, 128]);            // desert
-const BARE: [number, number, number] = [150, 136, 104];   // land with no biome data (exposed shelf where Beyer has none)
 const ICE: [number, number, number] = [236, 241, 246];
+const STEPPE = 20;   // texture for land the biome data leaves empty (a newly exposed shore)
 
 let index: Promise<Index> | null = null;
 export const loadIndex = (): Promise<Index> => (index ??= fetch(`${BASE}/index.json`).then((r) => { if (!r.ok) throw new Error("paleo data missing"); return r.json() as Promise<Index>; }));
@@ -81,7 +74,7 @@ export function yearGrid(ka: number): Promise<YearGrid> {
 
 async function build(ka: number): Promise<YearGrid> {
   const ix = await loadIndex();
-  const N = GW * GH, offset = new Float32Array(N), ice = new Float32Array(N), veg = new Float32Array(N * 4);
+  const N = GW * GH, offset = new Float32Array(N), ice = new Float32Array(N);
   const sl = interp(ix.sea.map((s) => s[0]), ix.sea.map((s) => s[1]), ka);
   const iceMax = ix.ice6g[ix.ice6g.length - 1];
   if (ka <= iceMax) {   // ICE-6G: relative topography change (sea level + land rising/sinking under the ice) and its ice
@@ -95,19 +88,13 @@ async function build(ka: number): Promise<YearGrid> {
   } else offset.fill(-sl);   // older: the global sea level alone
   const [a, b, t] = bracket(ix.biome, ka);
   const [ba, bb, b0] = await Promise.all([field('biome', a), field('biome', b), field('biome', ix.biome[0])]);
+  const ca = new Uint8Array(N), cb = new Uint8Array(N), now = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
-    const o = i * 4, now = b0?.d[o] ?? 0;
-    let r = 0, g = 0, bl = 0, s = 0;
-    for (const [f, w] of [[ba, 1 - t], [bb, t]] as const) {
-      if (!f || w === 0) continue;
-      const c = f.d[o], col = BIOME[c] ?? BARE;
-      if (c !== 28) { r += col[0] * w; g += col[1] * w; bl += col[2] * w; s += (c !== now ? 1 : 0) * w; }
-    }
+    const o = i * 4;
+    ca[i] = ba?.d[o] ?? 0; cb[i] = bb?.d[o] ?? 0; now[i] = b0?.d[o] ?? 0;
     if (ka > iceMax) ice[i] = ((ba?.d[o + 1] ?? 0) * (1 - t) + (bb?.d[o + 1] ?? 0) * t) / 255;
-    if (s === 0 && r === 0) { r = BARE[0]; g = BARE[1]; bl = BARE[2]; }
-    veg.set([r, g, bl, s], o);
   }
-  return { ka, offset, ice, veg };
+  return { ka, offset, ice, ca, cb, t, now };
 }
 
 /** Bilinear lookup in a 0.5 deg grid (cell-centred, rows 90N..90S), wrapping east-west. */
@@ -118,6 +105,53 @@ function gridAt(a: Float32Array, lon: number, lat: number, stride: number, ch: n
   const p = (x: number, y: number) => a[(y * GW + x) * stride + ch];
   return (p(xa, ya) * (1 - fx) + p(xb, ya) * fx) * (1 - fy) + (p(xa, yb) * (1 - fx) + p(xb, yb) * fx) * fy;
 }
+
+// ---- biome textures (paleo/tex) --------------------------------------------------------------------------------------------------
+let texP: Promise<Tex | null> | null = null;
+export function loadTex(): Promise<Tex | null> {
+  return (texP ??= (async () => {
+    const r = await fetch(`${BASE}/tex/atlas.json`);
+    if (!r.ok || !r.headers.get('content-type')?.includes('json')) return null;
+    const atlas = (await r.json()) as Atlas, img = await decode(`${BASE}/tex/atlas.jpg`);
+    if (!img) return null;
+    const S = atlas.size, slots = Object.values(atlas.analogs).reduce((n, l) => n + l.length, 0), mips: Uint8Array[][] = [];
+    for (let k = 0; k < slots; k++) {
+      const x0 = (k % atlas.cols) * S, y0 = Math.floor(k / atlas.cols) * S, l0 = new Uint8Array(S * S * 3);
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const a = ((y0 + y) * img.w + x0 + x) * 4, b = (y * S + x) * 3;
+        l0[b] = img.d[a]; l0[b + 1] = img.d[a + 1]; l0[b + 2] = img.d[a + 2];
+      }
+      const lv = [l0];
+      for (let s = S >> 1; s >= 1; s >>= 1) {   // 2x2 averages
+        const up = lv[lv.length - 1], u = s * 2, m = new Uint8Array(s * s * 3);
+        for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) for (let c = 0; c < 3; c++) {
+          const q = (i: number, j: number) => up[((2 * y + j) * u + 2 * x + i) * 3 + c];
+          m[(y * s + x) * 3 + c] = (q(0, 0) + q(1, 0) + q(0, 1) + q(1, 1)) >> 2;
+        }
+        lv.push(m);
+      }
+      mips.push(lv);
+    }
+    const cls = new Int16Array(29).fill(-1);
+    for (let c = 1; c <= 28; c++) {
+      const f = atlas.fallback[c], use = atlas.analogs[c] ? c : f && atlas.analogs[f] ? f : atlas.analogs[STEPPE] ? STEPPE : -1;
+      cls[c] = use;
+    }
+    cls[0] = atlas.analogs[STEPPE] ? STEPPE : -1;
+    return { atlas, mips, cls };
+  })().catch(() => null));
+}
+
+/** Edge waviness: [frequency per degree, amplitude in degrees] (the biome and ice grids are 0.5 deg). */
+const WARP: [number, number][] = [[2, 0.4], [8, 0.2], [32, 0.07]];
+/** Smooth value noise (0-1), for wavy biome edges and to hide the texture's repeat. */
+const hash = (x: number, y: number) => { let h = (x * 374761393 + y * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+function noise(x: number, y: number) {
+  const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+const mirror = (v: number, s: number) => { const p = ((v % (2 * s)) + 2 * s) % (2 * s); return p < s ? p : 2 * s - 1 - p; };
 
 // ---- tiles -----------------------------------------------------------------------------------------------------------------------
 const cache = new Map<string, Promise<Field | null>>();
@@ -134,11 +168,35 @@ const tileField = (kind: 'photo' | 'elev', z: number, x: number, y: number, ext:
 
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
+/** The photo's brightness blurred over ~13 px: photo / blur = the relief shading baked into the photo (kept on borrowed texture). */
+const blurs = new WeakMap<Field, Float32Array>();
+function blurLum(f: Field) {
+  let out = blurs.get(f);
+  if (out) return out;
+  const R = 6, a = new Float32Array(T * T), tmp = new Float32Array(T * T);
+  for (let i = 0; i < T * T; i++) a[i] = 0.3 * f.d[i * 4] + 0.59 * f.d[i * 4 + 1] + 0.11 * f.d[i * 4 + 2];
+  const pass = (src: Float32Array, dst: Float32Array, dx: number) => {
+    for (let l = 0; l < T; l++) {
+      let sum = 0, cnt = 0;
+      const at = (m: number) => (dx ? l * T + m : m * T + l);
+      for (let m = 0; m < R; m++) { sum += src[at(m)]; cnt++; }
+      for (let m = 0; m < T; m++) {
+        if (m + R < T) { sum += src[at(m + R)]; cnt++; }
+        if (m - R - 1 >= 0) { sum -= src[at(m - R - 1)]; cnt--; }
+        dst[at(m)] = sum / cnt;
+      }
+    }
+  };
+  pass(a, tmp, 1); out = new Float32Array(T * T); pass(tmp, out, 0);
+  blurs.set(f, out);
+  return out;
+}
+
 /** One 256 px Web Mercator tile of the Earth at `ka`. Above the stored zoom, the parent tile is magnified (smoothly). */
 export async function renderTile(ka: number, z: number, x: number, y: number): Promise<ImageData> {
   const ix = await loadIndex();
   const zs = Math.min(z, ix.zmax), k = 2 ** (z - zs), px = Math.floor(x / k), py = Math.floor(y / k);
-  const [photo, elev, g] = await Promise.all([tileField('photo', zs, px, py, 'jpg'), tileField('elev', zs, px, py, 'png'), yearGrid(ka)]);
+  const [photo, elev, g, tex] = await Promise.all([tileField('photo', zs, px, py, 'jpg'), tileField('elev', zs, px, py, 'png'), yearGrid(ka), loadTex()]);
   const out = new ImageData(T, T), o = out.data, lo = ix.elev[0];
   const n = 2 ** z, ox = (x % k) * (T / k), oy = (y % k) * (T / k), sc = 1 / k;
   const pick = (f: Field | null, u: number, v: number, c: number) => {   // bilinear in the source tile
@@ -148,22 +206,82 @@ export async function renderTile(ka: number, z: number, x: number, y: number): P
     const d = f.d, a = (y0 * T + x0) * 4 + c, b = (y0 * T + x1) * 4 + c, cc = (y1 * T + x0) * 4 + c, dd = (y1 * T + x1) * 4 + c;
     return (d[a] * (1 - fx) + d[b] * fx) * (1 - fy) + (d[cc] * (1 - fx) + d[dd] * fx) * fy;
   };
+  const blur = photo ? blurLum(photo) : null;
+  const pickBlur = (u: number, v: number) => {
+    const x0 = Math.min(T - 1, Math.max(0, Math.round(u))), y0 = Math.min(T - 1, Math.max(0, Math.round(v)));
+    return blur ? blur[y0 * T + x0] : 128;
+  };
+  // texture lookup: z6 photo pixels (the texture's own scale), at the mip level of this zoom
+  const S = tex?.atlas.size ?? 128, LS = Math.log2(S);
+  // below z4 a window would repeat every few pixels: use its average colour there (the photo's relief still gives the detail)
+  const L = z < 4 ? LS : Math.max(0, Math.min(LS, 6 - z)), sz = S >> L, scale = 2 ** (6 - z) / 2 ** L;
+  const col = [0, 0, 0];
+  const sample = (slot: number, X: number, Y: number, w: number) => {
+    const m = tex!.mips[slot][L];
+    // two differently oriented reads, blended by slow noise, so the window's repeat does not show
+    const nb = smooth(0.3, 0.7, noise(X / (sz * 1.7) + slot * 7.1, Y / (sz * 1.7)));
+    const ax = mirror(Math.floor(X), sz), ay = mirror(Math.floor(Y), sz);
+    const bx = mirror(Math.floor(Y + sz * 0.37), sz), by = mirror(Math.floor(-X + sz * 0.61), sz);
+    const pa = (ay * sz + ax) * 3, pb = (by * sz + bx) * 3;
+    col[0] += (m[pa] * (1 - nb) + m[pb] * nb) * w; col[1] += (m[pa + 1] * (1 - nb) + m[pb + 1] * nb) * w; col[2] += (m[pa + 2] * (1 - nb) + m[pb + 2] * nb) * w;
+  };
+  /** Adds biome `c`'s texture with weight w: from the nearest analog region, cross-faded with the next one when about as near. */
+  const addTex = (c: number, lon: number, lat: number, X: number, Y: number, w: number) => {
+    const list = tex!.atlas.analogs[c];
+    let d1 = 1e9, d2 = 1e9, s1 = list[0][2], s2 = -1;
+    for (const [alon, alat, slot] of list) {
+      let dl = Math.abs(alon - lon) % 360; dl = Math.min(dl, 360 - dl);
+      const d = Math.hypot(dl * Math.cos(((alat + lat) * Math.PI) / 360), alat - lat);
+      if (d < d1) { d2 = d1; s2 = s1; d1 = d; s1 = slot; } else if (d < d2) { d2 = d; s2 = slot; }
+    }
+    const w2 = s2 >= 0 ? 0.5 * Math.max(0, 1 - (d2 - d1) / 10) : 0;
+    sample(s1, X, Y, w * (1 - w2));
+    if (w2 > 0) sample(s2, X, Y, w * w2);
+  };
+  const N = [0, 0, 0, 0], W = [0, 0, 0, 0];
+  const fmax = (256 * 2 ** z) / 360 / 2;   // warp only with waves at least ~2 px long at this zoom (shorter ones would alias into spikes)
+  const sharp = z < 4 ? 1 : z < 6 ? 2 : 3; // blend width between biomes: about a grid cell when far out, narrower close up
   for (let j = 0; j < T; j++) {
     const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + (j + 0.5) / T)) / n))) * 180) / Math.PI;
-    const v = oy + (j + 0.5) * sc - 0.5;
+    const v = oy + (j + 0.5) * sc - 0.5, Y = ((y * T + j + 0.5) * scale);
     for (let i = 0; i < T; i++) {
-      const lon = ((x + (i + 0.5) / T) / n) * 360 - 180, u = ox + (i + 0.5) * sc - 0.5;
+      const lon = ((x + (i + 0.5) / T) / n) * 360 - 180, u = ox + (i + 0.5) * sc - 0.5, X = (x * T + i + 0.5) * scale;
       const e = pick(elev, u, v, 0) + lo;                              // today's elevation (clamped to the band where coasts move)
       const h = e + gridAt(g.offset, lon, lat, 1, 0);                  // the same ground at that time, relative to that time's sea
       let r = pick(photo, u, v, 0), gg = pick(photo, u, v, 1), b = pick(photo, u, v, 2);
-      // vegetation: recolour the photo toward the era's biome where it differs from today (keeping the photo's texture)
-      const s = e < 0 ? 1 : 0.85 * gridAt(g.veg, lon, lat, 4, 3);   // today's sea floor has no photo, only shading: always tinted
-      if (s > 0.01) {
-        const vr = gridAt(g.veg, lon, lat, 4, 0), vg = gridAt(g.veg, lon, lat, 4, 1), vb = gridAt(g.veg, lon, lat, 4, 2);
-        const lum = (0.3 * r + 0.59 * gg + 0.11 * b) / Math.max(20, 0.3 * vr + 0.59 * vg + 0.11 * vb);
-        const tex = e < 0 ? (r / 150) : Math.min(1.5, Math.max(0.6, lum));
-        const m = Math.min(1, s);
-        r += (vr * tex - r) * m; gg += (vg * tex - gg) * m; b += (vb * tex - b) * m;
+      const rel = Math.min(1.35, Math.max(0.7, (0.3 * r + 0.59 * gg + 0.11 * b) / Math.max(8, pickBlur(u, v))));   // the photo's relief shading
+      let wl = lon, wt = lat;   // wavy, natural edges: the coarse grids are read at a noise-shifted position
+      for (const [f, amp] of WARP) if (f < fmax) {
+        wl += amp * (noise(lon * f + 17.3, lat * f) - 0.5) / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+        wt += amp * (noise(lon * f, lat * f + 41.7) - 0.5);
+      }
+      if (z < 4) { const hj = hash(x * T + i, y * T + j); wl += (hj - 0.5) * 0.7; wt += (hash(y * T + j, x * T + i) - 0.5) * 0.7; }   // far out: dither the grid instead of showing its cells
+      // vegetation: where the era's biome differs from today's, real satellite texture of that biome (wavy edges, photo relief kept)
+      if (tex && h > -2) {
+        const gu = ((wl + 180) / 360) * GW - 0.5, gv = Math.min(GH - 1, Math.max(0, ((90 - wt) / 180) * GH - 0.5));
+        const x0 = Math.floor(gu), y0 = Math.floor(gv), fx = gu - x0, fy = gv - y0, xa = ((x0 % GW) + GW) % GW, xb = (xa + 1) % GW, yb = Math.min(GH - 1, y0 + 1);
+        N[0] = y0 * GW + xa; N[1] = y0 * GW + xb; N[2] = yb * GW + xa; N[3] = yb * GW + xb;
+        W[0] = (1 - fx) * (1 - fy); W[1] = fx * (1 - fy); W[2] = (1 - fx) * fy; W[3] = fx * fy;
+        let ws = 0;
+        for (let q = 0; q < 4; q++) { W[q] = W[q] ** sharp; ws += W[q]; }
+        col[0] = col[1] = col[2] = 0;
+        let tw = 0;
+        for (let q = 0; q < 4; q++) {
+          const w = W[q] / ws;
+          if (w < 0.004) continue;
+          for (let era = 0; era < 2; era++) {
+            const we = w * (era ? g.t : 1 - g.t);
+            if (we < 0.004) continue;
+            const c = era ? g.cb[N[q]] : g.ca[N[q]];
+            const tc = tex.cls[c === 28 ? 26 : c], nowc = g.now[N[q]];   // under the ice: bare tundra (shows where the ice field is thin)
+            if (tc < 0 || (e >= 0 && (c === 0 || c === nowc || tc === tex.cls[nowc]))) continue;   // as today: keep the photo
+            addTex(tc, lon, lat, X, Y, we); tw += we;
+          }
+        }
+        if (tw > 0.004) {
+          const m = Math.min(1, tw), inv = rel / tw;
+          r += (col[0] * inv - r) * m; gg += (col[1] * inv - gg) * m; b += (col[2] * inv - b) * m;
+        }
       }
       // sea: by depth, with a soft 1-2 m shore
       const wet = smooth(1, -1, h);
@@ -172,9 +290,9 @@ export async function renderTile(ka: number, z: number, x: number, y: number): P
         r += (14 + (40 - 14) * (1 - d) - r) * wet; gg += (40 + (96 - 40) * (1 - d) - gg) * wet; b += (70 + (120 - 70) * (1 - d) - b) * wet;
       }
       // ice sheets, with the photo's relief kept as shading
-      const ic = smooth(0.35, 0.65, gridAt(g.ice, lon, lat, 1, 0));
+      const ic = smooth(0.3, 0.7, gridAt(g.ice, wl, wt, 1, 0)) * (g.ka > ix.ice6g[ix.ice6g.length - 1] ? 1 - wet : 1);   // Beyer's ice (before 26 ka) is land ice only
       if (ic > 0) {
-        const sh = e < 0 ? 1 : Math.min(1.08, Math.max(0.78, (0.3 * r + 0.59 * gg + 0.11 * b) / 170 + 0.35));
+        const sh = Math.min(1.03, Math.max(0.92, 0.98 + 0.12 * (rel - 1)));
         r += (ICE[0] * sh - r) * ic; gg += (ICE[1] * sh - gg) * ic; b += (ICE[2] * sh - b) * ic;
       }
       const q = (j * T + i) * 4;
