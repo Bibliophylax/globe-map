@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds src/data/decor.json: the hand-drawn parchment skin.
+"""Builds app/src/data/decor.json: the hand-drawn parchment skin.
   land, lakes  Natural Earth 10m, lightly simplified and softened with Chaikin corner cutting
   a, b, c, d   mountain chains [lon of first peak, lat, one altitude digit 0-9 per peak] on lattices of 5, 2.5, 1.33 and 0.67 deg, one tier per zoom range: seeds on rough ground,
                highest first, spaced by altitude (non-linear); the app draws each as rows of connected hats, from a lone ^ on hills to a 4-row mass
@@ -78,6 +78,6 @@ for lat in np.arange(-66, 78, 4.0):
     for lon in np.arange(-180, 180, 4.0 / max(np.cos(np.radians(lat)), 0.35)):
         x, y = lon + rng.uniform(-1, 1), lat + rng.uniform(-1, 1)
         if not near[min(1079, int((90 - y) * 6)), int(((x + 180) % 360) * 6) % 2160] and abs(y) < 78: waves.append([round(x, 1), round(y, 1)])
-out = os.path.join(ROOT, "src/data/decor.json")
+out = os.path.join(ROOT, "app/src/data/decor.json")
 json.dump({"land": land, "lakes": lakes, **tiers, "waves": waves}, open(out, "w"), separators=(",", ":"))
 print(len(land), "land,", len(lakes), "lakes,", {k: len(v) for k, v in tiers.items()}, len(waves), "waves,", os.path.getsize(out) // 1024, "KB")

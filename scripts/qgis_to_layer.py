@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Turns a QGIS export into src/data/language-families.json (the format the layer reads).
+Turns a QGIS export into app/src/data/language-families.json (the format the layer reads).
 
 In QGIS: put the polygons in one layer with a text field `name` (and optionally `color`, e.g. #c8452c),
 CRS EPSG:4326, then  Export > Save Features As > GeoJSON.
@@ -14,7 +14,7 @@ from shapely.ops import polylabel
 
 PIGMENTS = ["#c8452c", "#2f56a6", "#2a9d8f", "#e0a425", "#b5456b", "#6a8f3b",
             "#6b4c9a", "#a0522d", "#1f6f8b", "#8c8a2f", "#5b6b7a", "#d27d2d"]
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src/data/language-families.json")
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app/src/data/language-families.json")
 
 def parts(g):
     return [p for p in (g.geoms if hasattr(g, "geoms") else [g]) if isinstance(p, Polygon) and not p.is_empty]

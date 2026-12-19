@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Builds src/data/political.json from Cliopatria (Seshat Global History Databank): ~13k dated polity
+Builds app/src/data/political.json from Cliopatria (Seshat Global History Databank): ~13k dated polity
 polygons, 3400 BC - 2024 AD. Each row is valid between FromYear and ToYear (inclusive; negative = BC).
 Geometry is simplified and stored as delta-encoded integers (1/100 degree) to stay small.
 
@@ -16,7 +16,7 @@ from geo_labels import PALETTE, chord
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 URL = "https://raw.githubusercontent.com/Seshat-Global-History-Databank/cliopatria/main/cliopatria.geojson.zip"
 CACHE = os.path.join(ROOT, "scripts/.cache")
-OUT = os.path.join(ROOT, "src/data/political.json")
+OUT = os.path.join(ROOT, "app/src/data/political.json")
 U = 100  # integer units per degree (0.01 deg ~ 1 km)
 
 def load():

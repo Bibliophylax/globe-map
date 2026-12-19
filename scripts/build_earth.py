@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Builds src/data/earth/: the changing Earth for the Physical features layer, one small file per era so the app loads only what it shows.
+Builds app/src/data/earth/: the changing Earth for the Physical features layer, one small file per era so the app loads only what it shows.
   index.json       slices [{from,to,ka,level,land,ice}] (years: AD, negative = BC; ka = thousand years before 1950)
   base.json        modern coast and lakes (Natural Earth 50m), drawn as reference lines
   s<i>.json        land exposed by low sea, ice, vegetation (kind: land | ice | veg, cls 1-6)
@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from earth_model import ne
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "src/data/earth")
+OUT = os.path.join(ROOT, "app/src/data/earth")
 ICE6G, BEYER = os.environ.get("ICE6G", "ice6g"), os.environ.get("BEYER", "env.nc")
 KS = list(range(120, 13, -2)) + list(range(13, -1, -1))      # 2 ka steps before 12k BC (14 ka BP), then 1 ka
 ICE_KA = {k for k in range(27) if os.path.exists(f"{ICE6G}/I6_C.VM5a_10min.{k}.nc")}   # ICE-6G steps present locally

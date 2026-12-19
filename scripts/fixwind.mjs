@@ -1,7 +1,10 @@
 // d3 fills a polygon whose ring winds the wrong way as the whole sphere minus the polygon. Flip any polygon whose projected area is more than half the sphere.
 // usage: node scripts/fixwind.mjs file.json ...   (decor.json or earth slices; rewrites in place)
 import { readFileSync, writeFileSync } from 'node:fs';
-import { geoEqualEarth, geoPath } from 'd3';
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+// d3 is installed with the website in app/node_modules (run npm install in app/ first)
+const { geoEqualEarth, geoPath } = await import(pathToFileURL(createRequire(new URL('../app/package.json', import.meta.url)).resolve('d3')).href);
 const path = geoPath(geoEqualEarth()), half = path.area({ type: 'Sphere' }) / 2;
 const bad = (p) => path.area({ type: 'Polygon', coordinates: p }) > half;
 const flip = (p) => p.map((r) => r.slice().reverse());
