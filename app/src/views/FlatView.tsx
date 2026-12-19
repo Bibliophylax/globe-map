@@ -67,7 +67,7 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
     stroke(graticule, p.graticule, 0.6);
     const land = wd && (settled ? wd.land : wd.landLow), borders = wd && (settled ? wd.borders : wd.bordersLow);
     if (land && !own && !timed) fill(land, p.land);
-    if (timed) earth.drawFlat(ctx, path, p, st.year, projection, st.size, boxes, settled); // sea level, ice, landforms of the era
+    if (timed) earth.drawFlat(ctx, path, p, st.year, projection, st.size, boxes, settled, st.skin === 'satellite' ? { zoom: zt, fast: sc.fast, redraw: draw } : undefined); // sea level, ice, landforms of the era
     skin.drawFlatTop?.(sc);   // e.g. hand-drawn mountains, waves
     for (const l of LAYERS) {
       if (st.layers[l.id]) l.drawFlat({ ctx, path, projection, size: st.size, settled: settled && performance.now() - st.yearAt > 200, k: zt.k, palette: p, selected: st.selected, year: st.year, boxes });
