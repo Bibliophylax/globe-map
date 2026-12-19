@@ -6,8 +6,11 @@ import index from '../data/earth/index.json';
 import landforms from '../data/landforms.json';
 import { LANDFORM_START } from '../data/landforms';
 import { drawRegionLabels, labelLayout, labelStyle, type LabelItem } from './labels';
-import type { Palette } from '../skins';
+import type { Palette, SkinId } from '../skins';
 import { underData } from './order';
+import { kaOf, mosaicNow, registerProtocol, tileUrl } from '../paleo';
+import { reproject } from '../skins/satellite';
+import { fitFlat, type ZoomState } from '../geo';
 
 /** The changing Earth under the Physical features layer (scripts/build_earth.py): a blank skin of sea, land, vegetation and ice for each era.
  *  The modern coast is always loaded; every era is its own small file, fetched when the timeline reaches it. */
@@ -39,6 +42,10 @@ const get = (name: string) => {
   return p;
 };
 const done = new Map<string, FC>();
+let paleoTimer = 0;
+/** A slightly toned-down photo, the same on the globe (raster paint) and the map (reprojection), so data drawn on top still reads. */
+const PALEO_GRADE = { saturation: -0.15, brightness: 0.88 };
+let tmp: HTMLCanvasElement | null = null;
 let base: FC | null = null;
 
 export const earth = {
@@ -75,13 +82,27 @@ export const earth = {
     add({ id: 'earth-wave', type: 'line', source: 'earth', filter: kind('wave'), paint: { 'line-color': '#6f8f86', 'line-width': 0.9, 'line-opacity': 0.6 } });
     add({ id: 'earth-coast', type: 'line', source: 'earth-base', paint: { 'line-color': '#4b3219', 'line-width': 0.8, 'line-opacity': 0.7 } });   // today's coast and lakes as reference lines
     add({ id: 'earth-ice', type: 'fill', source: 'earth', filter: kind('ice'), paint: { 'fill-color': ICE, 'fill-opacity': 1 } });
+    // realistic skin (Satellite): the whole era's Earth as raster tiles composed in the browser (paleo/)
+    registerProtocol();
+    map.addSource('paleo', { type: 'raster', tiles: [tileUrl(0)], tileSize: 256, maxzoom: 12, attribution: 'Paleo Earth: NASA Blue Marble, ETOPO 2022, Spratt & Lisiecki 2016, ICE-6G_C, Beyer et al. 2020' });
+    map.addLayer({ id: 'paleo', type: 'raster', source: 'paleo', layout: hide, paint: { 'raster-fade-duration': 0, 'raster-saturation': PALEO_GRADE.saturation, 'raster-brightness-max': PALEO_GRADE.brightness } } as never, before);
     map.addSource('earth-lf', { type: 'geojson', data: lfLabels as never });
     map.addLayer({ id: 'earth-lf', type: 'symbol', source: 'earth-lf', layout: { ...hide, ...labelLayout() }, paint: { 'text-color': '#000', 'text-halo-width': 0 } } as never, before);
   },
 
-  setGlobe(map: MapLibreMap, s: { on: boolean; palette: Palette; year: number }) {
+  setGlobe(map: MapLibreMap, s: { on: boolean; palette: Palette; year: number; skin: SkinId }) {
     if (!map.getLayer('earth-sea')) return;
-    for (const id of IDS) map.setLayoutProperty(id, 'visibility', s.on ? 'visible' : 'none');
+    const real = s.skin === 'satellite';
+    for (const id of IDS) map.setLayoutProperty(id, 'visibility', s.on && (!real || id === 'earth-lf') ? 'visible' : 'none');
+    map.setLayoutProperty('paleo', 'visibility', s.on && real ? 'visible' : 'none');
+    if (s.on && real) {   // new year: point the tiles at it (debounced while the timeline is scrubbed)
+      const url = tileUrl(kaOf(s.year)), src = map.getSource('paleo') as unknown as { setTiles(t: string[]): void; _url?: string };
+      clearTimeout(paleoTimer);
+      if (src._url !== url) paleoTimer = window.setTimeout(() => { src._url = url; src.setTiles([url]); }, src._url ? 120 : 0);
+      map.setFilter('earth-lf', (s.year >= LANDFORM_START ? null : ['==', ['get', 'k'], 'm']) as never);
+      map.setPaintProperty('earth-lf', 'text-color', s.palette.text);
+      return;
+    }
     if (!s.on) return;
     const i = idxOf(s.year), fc = done.get(`s${i}`);
     earth.ensure(s.year);
@@ -96,7 +117,20 @@ export const earth = {
     map.setPaintProperty('earth-lf', 'text-color', s.palette.text);
   },
 
-  drawFlat(ctx: CanvasRenderingContext2D, path: GeoPath<unknown, GeoPermissibleObjects>, p: Palette, year: number, projection: GeoProjection, size: Size, boxes: number[][], titles: boolean) {
+  drawFlat(ctx: CanvasRenderingContext2D, path: GeoPath<unknown, GeoPermissibleObjects>, p: Palette, year: number, projection: GeoProjection, size: Size, boxes: number[][], titles: boolean,
+    real?: { zoom: ZoomState; fast: boolean; redraw(): void }) {
+    if (real && titles) {   // Satellite: the realistic era Earth, reprojected from a Mercator mosaic (a finer one once zoomed in)
+      const zt = real.zoom, m = mosaicNow(kaOf(year), zt.k > 2.5 ? 4 : 3, real.redraw);
+      if (m) {
+        const img = reproject(m, size, fitFlat(size) * zt.k, (size.w / 2) * zt.k + zt.x, (size.h / 2) * zt.k + zt.y, real.fast ? 3 : 1, 1 + PALEO_GRADE.saturation, PALEO_GRADE.brightness);
+        const t = (tmp ??= document.createElement('canvas'));
+        t.width = img.w; t.height = img.h;
+        t.getContext('2d')!.putImageData(new ImageData(img.data, img.w, img.h), 0, 0);
+        ctx.drawImage(t, 0, 0, size.w, size.h);
+        drawRegionLabels(ctx, lfShown(year).map((l): LabelItem => ({ name: l.n, lon: l.lon, lat: l.lat, w: l.w, h: l.h })), projection, size, p, boxes);
+        return;
+      }
+    }
     earth.ensure(year);
     const fc = done.get(`s${idxOf(year)}`);
     const paint = (fs: FC['features'], fill: string, alpha: number) => {

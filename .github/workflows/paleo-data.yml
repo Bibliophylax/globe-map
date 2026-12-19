@@ -1,0 +1,41 @@
+# Builds the Paleo Earth data (scripts/fetch_paleo.sh + scripts/build_paleo.py) on a branch and uploads it as an artifact,
+# to check it before it reaches main. The Pages deploy (pages.yml) builds the same data itself and caches it.
+name: Paleo Earth data
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['scripts/*paleo*', 'app/src/paleo/**', '.github/workflows/paleo-data.yml']
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: paleo
+        uses: actions/cache@v4
+        with:
+          path: app/public/paleo
+          key: paleo-${{ hashFiles('scripts/build_paleo.py', 'scripts/fetch_paleo.sh') }}
+      - if: steps.paleo.outputs.cache-hit != 'true'
+        run: |
+          pip install numpy netCDF4 pillow
+          SRC=$RUNNER_TEMP/paleo-src scripts/fetch_paleo.sh
+          SRC=$RUNNER_TEMP/paleo-src OUT=app/public/paleo python scripts/build_paleo.py
+      - run: du -sh app/public/paleo/* && find app/public/paleo -type f | wc -l
+      - name: Check the compositor on the real data
+        working-directory: app
+        run: |
+          npm ci
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          npx vite --port 5199 & sleep 8
+          cp ../scripts/check_paleo.mjs ./check_paleo.tmp.mjs && node check_paleo.tmp.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paleo
+          path: app/public/paleo
+          retention-days: 7

@@ -5,7 +5,7 @@ import { C, type Size } from '../lib';
 import type { Palette, Skin } from './types';
 
 /** Satellite skin: Esri World Imagery as raster tiles on the globe, and the same tiles reprojected into Equal Earth so the world map wears it too. */
-interface Mosaic { z: number; size: number; data: Uint8ClampedArray }
+export interface Mosaic { z: number; size: number; data: Uint8ClampedArray }
 
 const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const tileUrl = (z: number, x: number, y: number) => TILES.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x));
@@ -38,7 +38,7 @@ const Y_MAX = geoEqualEarthRaw(0, HALF_PI)[1];   // the map's top and bottom edg
 
 /** For each output pixel (every `step` px): invert Equal Earth -> lon/lat -> sample the Mercator mosaic bilinearly.
  *  S, tx, ty: pixels per raw unit and translation of the Equal Earth projection on screen. */
-function reproject(m: Mosaic, size: Size, S: number, tx: number, ty: number, step: number, saturation = 1, brightness = 1) {
+export function reproject(m: Mosaic, size: Size, S: number, tx: number, ty: number, step: number, saturation = 1, brightness = 1) {
   const w = Math.ceil(size.w / step), h = Math.ceil(size.h / step), N = m.size, d = m.data;
   const out = new Uint8ClampedArray(w * h * 4);
   const shift = (C.meridian * Math.PI) / 180;

@@ -19,6 +19,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: app # the website lives in app/
@@ -32,6 +33,22 @@ jobs:
       - id: pages
         uses: actions/configure-pages@v6
       - run: npm ci
+      # Paleo Earth data (~200 MB of tiles, not kept in git): built from its sources once, then reused from the cache until the scripts change
+      - id: paleo
+        uses: actions/cache@v4
+        with:
+          path: app/public/paleo
+          key: paleo-${{ hashFiles('scripts/build_paleo.py', 'scripts/fetch_paleo.sh') }}
+      - if: steps.paleo.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: steps.paleo.outputs.cache-hit != 'true'
+        working-directory: .
+        run: |
+          pip install numpy netCDF4 pillow
+          SRC=$RUNNER_TEMP/paleo-src scripts/fetch_paleo.sh
+          SRC=$RUNNER_TEMP/paleo-src OUT=app/public/paleo python scripts/build_paleo.py
       # Pages serves a project site under /<repo>/ (empty with a custom domain); Vite needs that as its base.
       - run: npm run build
         env:

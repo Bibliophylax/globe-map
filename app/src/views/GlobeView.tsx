@@ -71,7 +71,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       const dim = LAYERS.some((l) => p.layers[l.id]), timed = ownsEarth(p.layers);
       for (const sk of SKINS) if (sk.id === p.skin || idle) addSkin(sk.id);   // the other skins are prepared once the first view is up, so switching is instant
       applySkin(map, p.skin, { dim, timed });
-      if (earthReady) earth.setGlobe(map, { on: timed, palette: paletteFor(p.skin), year: p.year });
+      if (earthReady) earth.setGlobe(map, { on: timed, palette: paletteFor(p.skin), year: p.year, skin: p.skin });
       for (const l of LAYERS) if (added.has(l.id)) l.setGlobe(map, { on: !!p.layers[l.id], palette: paletteFor(p.skin), selected: p.selected, year: p.year });
     };
     const loaded = new Promise<void>((res) => map.once('load', () => ((ready = true), res())));
