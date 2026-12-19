@@ -13,7 +13,7 @@ Spin a globe, unroll it into a flat world map, and switch on layers of historica
 - **Data layers** (top left). Click a coloured area to read about it.
   - **Political powers:** states and empires through time, 3400 BC to AD 2024, with a timeline you can scrub or play and key events for each period.
   - **Language families:** the traditional ranges of about 60 language families.
-  - **Physical features:** the Earth itself over the last 120,000 years: sea level, land bridges, ice sheets and vegetation.
+  - **Physical features:** the Earth itself over the last 120,000 years: sea level, land bridges, ice sheets and vegetation. On the Satellite skin it is a realistic, photo-based Earth for any year.
 
 Navigation is mouse only: drag to move, scroll or double-click to zoom.
 
@@ -23,7 +23,7 @@ Navigation is mouse only: drag to move, scroll or double-click to zoom.
 | --- | --- | --- |
 | Political powers | [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), Seshat Global History Databank | see source |
 | Language families | [WALS Online](https://wals.info) | CC BY 4.0 |
-| Physical features | ICE-6G_C (Peltier et al.), Beyer et al. 2020 biomes and sea level | see sources |
+| Physical features | Spratt & Lisiecki 2016 sea level, ICE-6G_C (Peltier et al. 2015), Beyer et al. 2020 biomes, NASA Blue Marble, ETOPO 2022 (NOAA) | see sources; NASA and NOAA data are public domain |
 | Land, lakes, borders | [Natural Earth](https://www.naturalearthdata.com) | public domain |
 | Satellite imagery | Esri World Imagery (Esri, Maxar, Earthstar Geographics) | Esri terms of use |
 | Vector basemap | [OpenFreeMap](https://openfreemap.org), OpenStreetMap contributors | ODbL |

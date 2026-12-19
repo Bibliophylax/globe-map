@@ -186,7 +186,9 @@ def build_sea():
     # columns: age_calkaBP, SeaLev_shortPC1, SeaLev_shortPC1_err_sig, SeaLev_shortPC1_err_lo, SeaLev_shortPC1_err_up, SeaLev_longPC1, ...
     age, lev = a[:, 0], a[:, 5] if a.shape[1] > 5 else a[:, 1]
     keep = (age <= MAX_KA + 1) & np.isfinite(lev)
-    return [[round(float(k), 1), round(float(v), 1)] for k, v in zip(age[keep], lev[keep])]
+    age, lev = age[keep], lev[keep]
+    lev = lev - np.interp(0, age, lev)                           # the stack is not anchored at today: make today 0 m
+    return [[round(float(k), 1), round(float(v), 1)] for k, v in zip(age, lev)]
 
 
 def main():

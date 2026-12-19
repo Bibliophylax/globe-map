@@ -139,3 +139,14 @@ from the edge, the rotation eases to the central meridian). Going back is the re
 - Flat map misaligned with the tiles when switching: check `C.fov` in `lib.ts` and `globeModel()` in `geo.ts`.
 - Skin colours: `PALETTE` and `dim` in `skins/parchment.ts` / `skins/satellite.ts` (one place, both views).
 - Pacific-centred map: set `C.meridian` in `lib.ts` (e.g. 150).
+
+### Paleo Earth (Physical features on Satellite)
+
+A realistic Earth for any year of the last 120,000 years, composed tile by tile in the browser (`app/src/paleo/`): today's
+Blue Marble photo, a detailed elevation band (ETOPO 2022) cut at the year's sea level (Spratt & Lisiecki 2016, plus ICE-6G_C's
+land uplift pattern for 0-26 ka), the ice sheets (ICE-6G_C, then Beyer et al. 2020) and the vegetation (Beyer biomes, used only to
+recolour the photo where the biome differed from today, with soft edges). The data is not in git: `scripts/fetch_paleo.sh` downloads
+the sources (~2 GB) and `scripts/build_paleo.py` writes `app/public/paleo/` (~90 MB). The Pages workflow does both once and caches
+the result until either script changes; `.github/workflows/paleo-data.yml` builds it on branches and prints a character map per age
+(`scripts/check_paleo.mjs`) as a smoke test. Locally: `SRC=paleo-src scripts/fetch_paleo.sh && SRC=paleo-src python scripts/build_paleo.py`.
+On Parchment, Physical features keeps the drawn vector earth (`app/src/layers/earth.ts`).
