@@ -40,7 +40,7 @@ You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
 git clone https://github.com/bibliophylax/globe-map.git
-cd globe-map
+cd globe-map/app   # the website lives in app/
 npm install
 npm run dev      # then open http://localhost:5173
 ```
@@ -49,6 +49,6 @@ How the code works, how to rebuild the data and how to deploy are covered in the
 
 ## Contributing
 
-Issues and pull requests are welcome, especially corrections to historical data, new events for the timeline (`src/data/events.ts`) and new data layers. Each layer is a self-contained module; see the developer guide for its format.
+Issues and pull requests are welcome, especially corrections to historical data, new events for the timeline (`app/src/data/events.ts`) and new data layers. Each layer is a self-contained module; see the developer guide for its format.
 
 Built with React, Vite, TypeScript, MapLibre GL and D3.

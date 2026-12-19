@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Builds src/data/language-families.json: approximate traditional territories of
+Builds app/src/data/language-families.json: approximate traditional territories of
 language families, from language locations in WALS Online (Dryer & Haspelmath, CC BY 4.0).
 
 Method: every 0.25 deg land cell is given to the nearest language point whose family
@@ -29,7 +29,7 @@ from geo_labels import PALETTE as _P, chord
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WALS_URL = "https://raw.githubusercontent.com/cldf-datasets/wals/master/cldf/languages.csv"
-OUT = os.path.join(ROOT, "src/data/language-families.json")
+OUT = os.path.join(ROOT, "app/src/data/language-families.json")
 
 CELL = 0.125
 LOW_TOLERANCE = 0.4              # coarse copy used while the globe morphs and at world-view zoom

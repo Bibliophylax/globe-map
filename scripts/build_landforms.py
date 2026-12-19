@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds src/data/landforms.json: the main landforms of today (names and title spots from src/data/landforms.ts) and the room each title has, derived from data:
+"""Builds app/src/data/landforms.json: the main landforms of today (names and title spots from app/src/data/landforms.ts) and the room each title has, derived from data:
   deserts, forests, grasslands, tundra: the connected Beyer et al. 2020 biome region (0 ka) around the named spot, limited to a disk of 9/17/28 degrees (size 1/2/3)
   mountain ranges: the connected rough ground (the relief mask of build_decor.py) around the named spot, limited to 8/14/25 degrees
   Output per landform: n, k, lon, lat (the title spot), w, h (the room around it in degrees: the region's horizontal and vertical run through the spot), area (million km2)
@@ -47,7 +47,7 @@ def chaikin(ring, n=2):
     return np.vstack([p, p[:1]])
 
 ROOM = {False: {3: (28, 12), 2: (16, 8), 1: (9, 4.5)}, True: {3: (24, 6), 2: (12, 4), 1: (7, 3)}}   # least room a title gets (degrees), so a small or broken region does not shrink it to nothing
-src = open(os.path.join(ROOT, "src/data/landforms.ts")).read()
+src = open(os.path.join(ROOT, "app/src/data/landforms.ts")).read()
 out = []
 for name, k, lon, lat, sz in re.findall(r"\['([^']+)', '(\w)', (-?[\d.]+), (-?[\d.]+), (\d)\]", src):
     lon, lat, sz = float(lon), float(lat), int(sz)
@@ -83,5 +83,5 @@ for name, k, lon, lat, sz in re.findall(r"\['([^']+)', '(\w)', (-?[\d.]+), (-?[\
     area = float((reg * cosr).sum() * (111.32 / 6) ** 2 / 1e6)
     out.append({"n": name, "k": k, "lon": lon, "lat": lat, "w": round(max((e - a + 1) / 6, ROOM[k == "m"][sz][0]), 2), "h": round(max((d_ - u + 1) / 6, ROOM[k == "m"][sz][1]), 2), "area": round(area, 2)})
     print(name, round(area, 2), "Mkm2", "room", round((e - a + 1) / 6, 1), "x", round((d_ - u + 1) / 6, 1))
-json.dump(out, open(os.path.join(ROOT, "src/data/landforms.json"), "w"), separators=(",", ":"))
-print(len(out), "landforms,", os.path.getsize(os.path.join(ROOT, "src/data/landforms.json")) // 1024, "KB")
+json.dump(out, open(os.path.join(ROOT, "app/src/data/landforms.json"), "w"), separators=(",", ":"))
+print(len(out), "landforms,", os.path.getsize(os.path.join(ROOT, "app/src/data/landforms.json")) // 1024, "KB")
