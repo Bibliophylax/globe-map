@@ -9,3 +9,7 @@ export const underData = (map: MapLibreMap) =>
 /** The id to insert a skin's own land and sea before: under the basemap's modern borders, so they stay visible on top of it. */
 export const underBorders = (map: MapLibreMap) =>
   map.getStyle().layers.find((l) => l.id.endsWith('-borders'))?.id ?? underData(map);
+/** The id a data layer inserts before: the basemap's own labels (sea, continent and place names), so data layers stack the same
+ *  whenever they load (the era earth's landform titles stay under them). */
+export const underLabels = (map: MapLibreMap) =>
+  map.getStyle().layers.find((l) => l.type === 'symbol' && (l.metadata as { skin?: string } | undefined)?.skin)?.id ?? map.getStyle().layers.find((l) => l.type === 'symbol')?.id;

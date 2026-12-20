@@ -10,7 +10,7 @@ const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(URL);
 const out = await page.evaluate(async (ages) => {
-  const m = await import('/src/paleo/index.ts');
+  const m = await import('/src/paleo/render.ts');
   const res = [];
   for (const ka of ages) {
     const W = 512, img = new Uint8ClampedArray(W * W * 4);

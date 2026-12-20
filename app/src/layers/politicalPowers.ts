@@ -6,7 +6,7 @@ import { fmtYear } from '../lib';
 import type { BarRow, DataLayer } from './index';
 import { earth } from './earth';
 import { drawRegionLabels, labelLayout } from './labels';
-import { DATA } from './order';
+import { DATA, underLabels } from './order';
 import { decode, type LabelProps, type PolityProps } from './politicalData';
 
 const [FILL, LINE, SEL, NAMES] = ['political-fill', 'political-line', 'political-selected', 'political-names'];
@@ -40,7 +40,7 @@ export const politicalPowers: DataLayer = {
     map.addSource('political-areas', { type: 'geojson', data: { type: 'FeatureCollection', features: areas }, maxzoom: 8 });
     labelYear = NaN;
     map.addSource('political-labels', { type: 'geojson', data: { type: 'FeatureCollection', features: labels } });
-    const before = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+    const before = underLabels(map);
     const hide = { visibility: 'none' } as const, f0 = yearFilter(0) as never;
     map.addLayer({ metadata: DATA, id: FILL, type: 'fill', source: 'political-areas', layout: hide, filter: f0, paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.72 } }, before);
     map.addLayer({ metadata: DATA, id: LINE, type: 'line', source: 'political-areas', layout: hide, filter: f0, paint: { 'line-color': ['get', 'edge'], 'line-opacity': 0.95, 'line-width': zoomInterp(1, 0.7, 8, 1.8) } }, before);

@@ -109,3 +109,16 @@ button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .seg button { padding: 8px 8px; font-size: 13px; }
   .right-col { left: 14px; width: auto; max-width: none; top: auto; max-height: 40vh; }
 }
+
+/* first-build loading screen (views/Loading.tsx): black over the map, under the controls */
+.loading { position: absolute; inset: 0; z-index: 3; background: var(--space); display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity 0.5s ease; }
+.loading[data-on='true'] { opacity: 1; pointer-events: auto; transition: none; }
+.loading ul { list-style: none; margin: 0; padding: 0; font-size: 15px; letter-spacing: 0.04em; color: var(--ink); }
+.loading li { margin: 6px 0; transition: opacity 0.3s; }
+.loading li[data-state='next'] { opacity: 0.35; }
+.loading li[data-state='done'] { opacity: 0.55; }
+.loading li .dots { display: inline-block; width: 1.6em; color: var(--accent); }
+.loading li[data-state='now'] .dots { animation: loading-dots 1.2s steps(4) infinite; }
+.loading .tick { color: var(--accent); }
+@keyframes loading-dots { 0% { clip-path: inset(0 100% 0 0); } 100% { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .loading li[data-state='now'] .dots { animation: none; } }
