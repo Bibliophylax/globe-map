@@ -42,7 +42,7 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
   const render = useCallback(() => {
     raf.current = 0;
     const cv = canvas.current, st = s.current;
-    if (!cv || !st.size.w) return;
+    if (!cv || !st.size.w || cv.style.opacity === '0') return;   // hidden behind the globe: nothing to draw (setOpacity redraws)
     const { w, h } = st.size, ctx = cv.getContext('2d')!;
     const active = LAYERS.some((l) => st.layers[l.id]), p = paletteFor(st.skin), boxes: number[][] = [];
     ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
@@ -61,7 +61,8 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
     // the skin draws its own base (hand-drawn land, reprojected imagery); until it is loaded, or while it cannot, plain vector colours stand in
     const timed = ownsEarth(st.layers);   // e.g. Physical features draws its own earth (coast, sea, vegetation, ice)
     const skin = skinById(st.skin);
-    const sc = { ctx, path, projection, size: st.size, zoom: zt, palette: p, settled, fast: performance.now() < st.fastUntil, timed, redraw: draw };
+    const scrubbing = performance.now() - st.yearAt < 200;   // the year is moving (timeline dragged or playing): cheaper imagery
+    const sc = { ctx, path, projection, size: st.size, zoom: zt, palette: p, settled, fast: performance.now() < st.fastUntil || scrubbing, timed, redraw: draw };
     const own = skin.drawFlatBase(sc), outlines = !own || skin.flatOutlines;
     if (!own) fill(sphere, p.sea);
     stroke(graticule, p.graticule, 0.6);
