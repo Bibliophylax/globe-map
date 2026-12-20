@@ -25,6 +25,9 @@ jobs:
           pip install numpy netCDF4 pillow
           SRC=$RUNNER_TEMP/paleo-src scripts/fetch_paleo.sh
           SRC=$RUNNER_TEMP/paleo-src OUT=app/public/paleo python scripts/build_paleo.py
+      - run: |
+          pip install numpy pillow
+          OUT=app/public/paleo python scripts/build_paleo_textures.py
       - run: du -sh app/public/paleo/* && find app/public/paleo -type f | wc -l
       - name: Check the compositor on the real data
         working-directory: app
