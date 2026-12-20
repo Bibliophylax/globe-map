@@ -5,7 +5,10 @@ A past landscape is drawn with real photo texture from a present-day "analog" re
 this script picks up to four clean 128 px windows of the z6 photo (about 300 km wide), from different regions of the
 world, so each place can borrow from its nearest analog. Clean = land, no snow, no lakes, inside a large area of that biome.
 
-Reads OUT/photo/6, OUT/elev/6 and OUT/biome/0.png (scripts/build_paleo.py), writes
+Also writes today's Earth as tiles (OUT/today/{z}/{x}/{y}.jpg, z0-4) and one stitched z3 picture (OUT/today/world3.jpg),
+which the Satellite skin shows while its Esri imagery loads.
+
+Reads OUT/photo, OUT/elev and OUT/biome/0.png (scripts/build_paleo.py), writes
   OUT/tex/atlas.jpg   the windows, side by side in a grid
   OUT/tex/atlas.json  {size, cols, analogs: {class: [[lon, lat, slot], ...]}, fallback: {class: class}}
 Run: OUT=app/public/paleo python scripts/build_paleo_textures.py
@@ -64,7 +67,7 @@ for c in classes:
         if photo is None or elev is None:
             continue
         lum = photo.mean(2)
-        bad = (elev[:, :, 0] < LAND) | ((photo.min(2) > 120) & (photo.max(2) - photo.min(2) < 30)) | ((photo[:, :, 2] >= photo[:, :, 1]) & (lum < 80)) | (lum < 12)
+        bad = (elev[:, :, 0] < LAND) | ((photo.min(2) > 120) & (photo.max(2) - photo.min(2) < 30)) | (photo.min(2) > 150) | ((photo[:, :, 2] > photo[:, :, 0] + 8) & (lum > 90)) | ((photo[:, :, 2] >= photo[:, :, 1]) & (lum < 80)) | (lum < 12)
         for wy in range(0, 256 - S + 1, STEP):
             for wx in range(0, 256 - S + 1, STEP):
                 clean = 1 - bad[wy:wy + S, wx:wx + S].mean()
@@ -72,7 +75,7 @@ for c in classes:
                 lat = lat_of(ty + (wy + S / 2) / 256)
                 pure = (cells(lat + 1, lat - 1, lon - 1.5, lon + 1.5) == c).mean()
                 score = pure * clean ** 4
-                if clean > 0.97 and pure > 0.6:
+                if clean > 0.995 and pure > 0.6:
                     cand.append((score, lon, lat, tx, ty, wx, wy))
     cand.sort(reverse=True)
     picked = []
@@ -101,3 +104,29 @@ Image.fromarray(atlas).save(f"{OUT}/tex/atlas.jpg", quality=88)
 fb = {k: v for k, v in FALLBACK.items()}
 json.dump({"size": S, "cols": cols, "analogs": analogs, "fallback": fb}, open(f"{OUT}/tex/atlas.json", "w"), separators=(",", ":"))
 print(f"{len(windows)} windows, {os.path.getsize(f'{OUT}/tex/atlas.jpg') // 1024} KB")
+
+# ---- today's Earth as plain tiles (z0-4, sea coloured by depth like the compositor) and one stitched z3 world picture:
+# the Satellite skin shows them at once, from this site, while the Esri imagery is still on its way.
+TZ = 4
+def sea_colour(photo, elev):
+    h = elev.astype(np.float32) - LAND                                   # metres relative to today's sea (band -160..+95)
+    t = np.clip((1 - h) / 2, 0, 1); wet = t * t * (3 - 2 * t)           # smooth(1, -1, h): a soft 1-2 m shore
+    t = np.clip(-h / 120, 0, 1); d = t * t * (3 - 2 * t)                 # depth 0-120 m
+    sea = np.stack([14 + 26 * (1 - d), 40 + 56 * (1 - d), 70 + 50 * (1 - d)], -1)
+    out = photo * (1 - wet[..., None]) + sea * wet[..., None]
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+world = np.zeros((256 * 8, 256 * 8, 3), np.uint8)
+for z in range(TZ + 1):
+    for x in range(2 ** z):
+        for y in range(2 ** z):
+            ph, el = f"{OUT}/photo/{z}/{x}/{y}.jpg", f"{OUT}/elev/{z}/{x}/{y}.png"
+            if not (os.path.exists(ph) and os.path.exists(el)):
+                continue
+            img = sea_colour(np.asarray(Image.open(ph).convert("RGB")).astype(np.float32), np.asarray(Image.open(el).convert("L")))
+            os.makedirs(f"{OUT}/today/{z}/{x}", exist_ok=True)
+            Image.fromarray(img).save(f"{OUT}/today/{z}/{x}/{y}.jpg", quality=85)
+            if z == 3:
+                world[y * 256:(y + 1) * 256, x * 256:(x + 1) * 256] = img
+Image.fromarray(world).save(f"{OUT}/today/world3.jpg", quality=85)
+print(f"today tiles z0-{TZ} + world3.jpg ({os.path.getsize(f'{OUT}/today/world3.jpg') // 1024} KB)")

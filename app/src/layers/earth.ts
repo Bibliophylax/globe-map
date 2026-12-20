@@ -8,7 +8,7 @@ import { LANDFORM_START } from '../data/landforms';
 import { drawRegionLabels, labelLayout, labelStyle, type LabelItem } from './labels';
 import type { Palette, SkinId } from '../skins';
 import { underData } from './order';
-import { kaOf, mosaicNow, registerProtocol, tileUrl } from '../paleo';
+import { kaOf, mosaicNow, registerProtocol, tileUrl, warm } from '../paleo';
 import { reproject } from '../skins/satellite';
 import { fitFlat, type ZoomState } from '../geo';
 
@@ -47,11 +47,16 @@ let paleoTimer = 0;
 const PALEO_GRADE = { saturation: -0.15, brightness: 0.88 };
 let tmp: HTMLCanvasElement | null = null;
 let base: FC | null = null;
+let warmed = false;
+const PALEO_START = -18050;   // the Physical features timeline's start year (layers/physicalFeatures.ts)
 
 export const earth = {
   /** set by the flat map: redraw when a new era arrives */
   onReady: null as (() => void) | null,
-  load: () => get('base').then((b) => { base = b; }),
+  load: () => {
+    if (!warmed) { warmed = true; setTimeout(() => warm([PALEO_START, 2024]), 1500); }   // Paleo Earth's data, decoded in its workers before it is switched on
+    return get('base').then((b) => { base = b; });
+  },
 
   /** Fetches the era for a year (and its neighbours, so scrubbing stays smooth). */
   ensure(year: number) {

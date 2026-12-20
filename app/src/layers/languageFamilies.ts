@@ -3,7 +3,7 @@ import type { Feature, FeatureCollection, MultiPolygon, Point } from 'geojson';
 import dataUrl from '../data/language-families.json?url';
 import type { DataLayer } from './index';
 import { darken, drawRegionLabels, labelLayout, labelStyle } from './labels';
-import { DATA } from './order';
+import { DATA, underLabels } from './order';
 
 interface Fam { languages: number; km2: number; genera: [string, number][]; macro: Record<string, number>; examples: string[] }
 type Areas<P> = FeatureCollection<MultiPolygon, P>;
@@ -44,7 +44,7 @@ export const languageFamilies: DataLayer = {
     if (!data || map.getSource('language-areas')) return;
     map.addSource('language-areas', { type: 'geojson', data: data.areas });
     map.addSource('language-labels', { type: 'geojson', data: data.labels });
-    const before = map.getStyle().layers.find((l) => l.type === 'symbol')?.id; // under basemap labels, first claim on label space
+    const before = underLabels(map); // under basemap labels, first claim on label space
     const hide = { visibility: 'none' } as const;
     map.addLayer({ metadata: DATA, id: FILL, type: 'fill', source: 'language-areas', layout: hide, paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 0.72 } }, before);
     map.addLayer({ metadata: DATA, id: LINE, type: 'line', source: 'language-areas', layout: hide, paint: { 'line-color': ['get', 'edge'], 'line-opacity': 0.95, 'line-width': zoomInterp(1, 0.7, 8, 1.8) } }, before);

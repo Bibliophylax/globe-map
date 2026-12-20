@@ -34,7 +34,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
 
   useEffect(() => {
     const el = host.current!;
-    skinById(props.current.skin).load();   // fetch the skin's data while the map and the era earth load
+    for (const sk of SKINS) sk.load();   // every skin's data starts downloading at once, so switching skins never waits for it
     const map = new maplibregl.Map({
       container: el, style: STYLE, center: C.center,
       zoom: fitZoom({ w: el.clientWidth, h: el.clientHeight }, C.center[1]),
@@ -54,6 +54,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
     });
 
     let ready = false, idle = false;
+    const loaded = new Promise<void>((res) => map.once('load', () => ((ready = true), res())));
     map.once('idle', () => { idle = true; apply.current(); });
     const added = new Set<string>();
     let earthReady = false;
@@ -65,7 +66,20 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       skinsAdded.add(id);
       skinById(id).load().then(() => { if (mapRef.current === map) skinById(id).addToGlobe(map, () => apply.current()); apply.current(); });
     };
+    /** Data layers are fetched when first switched on (or in the background once the view is up), so they never slow the first view. */
+    const wanted = new Set<string>();
+    const loadLayer = (l: (typeof LAYERS)[number]) => {
+      if (wanted.has(l.id)) return;
+      wanted.add(l.id);
+      Promise.all([l.load(), loaded]).then(() => {
+        if (mapRef.current !== map) return;
+        l.addToGlobe(map, (name) => props.current.onPick(l.id, name));
+        added.add(l.id);
+        apply.current();
+      });
+    };
     apply.current = () => {
+      for (const l of LAYERS) if (props.current.layers[l.id]) loadLayer(l);
       if (!ready) return;
       const p = props.current;
       const dim = LAYERS.some((l) => p.layers[l.id]), timed = ownsEarth(p.layers);
@@ -74,23 +88,16 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       if (earthReady) earth.setGlobe(map, { on: timed, palette: paletteFor(p.skin), year: p.year, skin: p.skin });
       for (const l of LAYERS) if (added.has(l.id)) l.setGlobe(map, { on: !!p.layers[l.id], palette: paletteFor(p.skin), selected: p.selected, year: p.year });
     };
-    const loaded = new Promise<void>((res) => map.once('load', () => ((ready = true), res())));
-    for (const l of LAYERS) {
-      Promise.all([l.load(), loaded]).then(() => {
-        if (mapRef.current !== map) return;
-        l.addToGlobe(map, (name) => props.current.onPick(l.id, name));
-        added.add(l.id);
-        apply.current();
-      });
-    }
     loaded.then(() => apply.current());
+    let prefetch = 0;
+    map.once('idle', () => { prefetch = window.setTimeout(() => LAYERS.forEach(loadLayer), 5000); });
     earth.load().then(() => loaded.then(() => {
       if (mapRef.current !== map) return;
       earth.addToGlobe(map);
       earthReady = true;
       apply.current();
     }));
-    return () => { map.remove(); mapRef.current = null; };
+    return () => { clearTimeout(prefetch); map.remove(); mapRef.current = null; };
   }, []);
 
   useEffect(() => apply.current(), [skin, layers, selected, year]);

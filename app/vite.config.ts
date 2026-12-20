@@ -9,6 +9,7 @@ declare const process: { env: Record<string, string | undefined> }; // no @types
 export default defineConfig({
   base: process.env.BASE_PATH || '/',
   plugins: [react()],
+  worker: { format: 'es' }, // the Paleo Earth tile workers are ES modules
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1500, // maplibre-gl is large by nature

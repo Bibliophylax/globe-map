@@ -117,10 +117,10 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
     cv.addEventListener('click', click);
 
     loadWorld().then((w) => { world.current = w; draw(); });
-    for (const l of LAYERS) l.load().then(draw);
+    const prefetch = window.setTimeout(() => { for (const l of LAYERS) l.load().then(draw); }, 8000);   // data layers in the background (switched on: at once, below)
     earth.onReady = draw;
     earth.load().then(draw);
-    return () => { ro.disconnect(); clearTimeout(settle); cancelAnimationFrame(raf.current); raf.current = 0; cv.removeEventListener('click', click); select(cv).on('.zoom', null); };
+    return () => { ro.disconnect(); clearTimeout(settle); clearTimeout(prefetch); cancelAnimationFrame(raf.current); raf.current = 0; cv.removeEventListener('click', click); select(cv).on('.zoom', null); };
   }, [draw]);
 
   const lastYear = useRef(year);
@@ -133,6 +133,7 @@ export function FlatView({ ref, skin, layers, selected, year, onPick }: Props) {
 
   useEffect(() => {
     skinById(skin).load().then(draw);   // first time a skin is shown: fetch its data, then redraw
+    for (const l of LAYERS) if (layers[l.id]) l.load().then(draw);
     draw();
   }, [skin, layers, selected, year, draw]);
 

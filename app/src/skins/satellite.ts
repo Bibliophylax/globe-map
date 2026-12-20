@@ -10,6 +10,23 @@ export interface Mosaic { z: number; size: number; data: Uint8ClampedArray }
 const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const tileUrl = (z: number, x: number, y: number) => TILES.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x));
 const cache = new Map<number, Promise<Mosaic>>();
+/** Today's Earth from this site (NASA Blue Marble, scripts/build_paleo_textures.py): shown at once, under the Esri imagery while it loads. */
+const TODAY = `${location.origin}${import.meta.env.BASE_URL}paleo/today`;
+
+function loadToday(): Promise<Mosaic> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = img.width;
+      const g = cv.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(img, 0, 0);
+      resolve({ z: 3, size: img.width, data: g.getImageData(0, 0, img.width, img.width).data });
+    };
+    img.onerror = () => reject(new Error('no world picture'));
+    img.src = `${TODAY}/world3.jpg`;
+  });
+}
 
 /** All tiles of zoom z stitched into one image (z=3: 2048 px, ~2 MB of tiles; z=4: 4096 px). */
 function loadMosaic(z: number): Promise<Mosaic> {
@@ -19,13 +36,15 @@ function loadMosaic(z: number): Promise<Mosaic> {
       const cv = document.createElement('canvas');
       cv.width = cv.height = size;
       const g = cv.getContext('2d', { willReadFrequently: true })!;
+      let failed = 0;
       await Promise.all(Array.from({ length: n * n }, (_, i) => new Promise<void>((done) => {
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => (g.drawImage(img, (i % n) * 256, Math.floor(i / n) * 256), done());
-        img.onerror = () => done();
+        img.onerror = () => (failed++, done());
         img.src = tileUrl(z, i % n, Math.floor(i / n));
       })));
+      if (failed) throw new Error(`${failed} imagery tiles missing`);   // a mosaic with holes would replace a complete one
       return { z, size, data: g.getImageData(0, 0, size, size).data };
     })());
   }
@@ -73,9 +92,10 @@ export function reproject(m: Mosaic, size: Size, S: number, tx: number, ty: numb
 const PALETTE: Palette = { sea: '#0e2a47', land: '#5d7249', ink: 'rgba(255,255,255,.55)', border: 'rgba(255,255,255,.4)', graticule: 'rgba(255,255,255,.1)', text: '#ffffff', halo: 'rgba(6,12,22,.85)', seaLabel: '#9fc4e8' };
 /** Imagery grade (the dimmed basemap): the same numbers on the globe (raster paint) and the map (reproject). */
 const GRADE = { saturation: -0.5, brightness: 0.62, contrast: 0.12 };
-const mosaics: { lo?: Mosaic; hi?: Mosaic; wantHi?: boolean } = {};
+const mosaics: { today?: Mosaic; lo?: Mosaic; hi?: Mosaic; wantHi?: boolean } = {};
 let tmp: HTMLCanvasElement | null = null;
 let loading: Promise<void> | null = null;
+let onLo: (() => void) | null = null;   // the map waiting for Esri's mosaic to replace the first picture
 
 export const satellite: Skin = {
   id: 'satellite',
@@ -85,20 +105,29 @@ export const satellite: Skin = {
   flatOutlines: true,
   dim: { sea: '#0a1f36', land: '#46563a' },
   style: {
-    sources: { imagery: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [TILES], attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' } },
+    sources: {
+      imagery: { type: 'raster', tileSize: 256, maxzoom: 19, tiles: [TILES], attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
+      today: { type: 'raster', tileSize: 256, maxzoom: 4, tiles: [`${TODAY}/{z}/{x}/{y}.jpg`], attribution: 'NASA Blue Marble' },
+    },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': PALETTE.sea } },
+      { id: 'today', type: 'raster', source: 'today', paint: { 'raster-fade-duration': 0 } },
       { id: 'imagery', type: 'raster', source: 'imagery' },
     ] as LayerSpecification[],
   },
-  /** The globe streams its own tiles; the map needs one stitched mosaic first. */
-  load: () => (loading ??= loadMosaic(3).then((m) => { mosaics.lo = m; }).catch(() => {})),
+  /** The globe streams its own tiles; the map needs a stitched mosaic first: this site's one-file world picture at once, then Esri's. */
+  load: () => (loading ??= Promise.any([
+    loadToday().then((m) => { mosaics.today = m; }),
+    loadMosaic(3).then((m) => { mosaics.lo = m; onLo?.(); }),
+  ]).catch(() => {})),
   addToGlobe: (_map, onReady) => onReady(),
   setGlobe(map, { palette: p }) {
     map.setPaintProperty('satellite-bg', 'background-color', p.sea);
-    map.setPaintProperty('satellite-imagery', 'raster-saturation', GRADE.saturation);
-    map.setPaintProperty('satellite-imagery', 'raster-brightness-max', GRADE.brightness);
-    map.setPaintProperty('satellite-imagery', 'raster-contrast', GRADE.contrast);
+    for (const id of ['satellite-today', 'satellite-imagery']) {
+      map.setPaintProperty(id, 'raster-saturation', GRADE.saturation);
+      map.setPaintProperty(id, 'raster-brightness-max', GRADE.brightness);
+      map.setPaintProperty(id, 'raster-contrast', GRADE.contrast);
+    }
   },
   /** Imagery reprojected pixel by pixel; while morphing (or before the mosaic arrives) the generic vector colours stand in. */
   drawFlatBase({ ctx, size, zoom: zt, settled, fast, timed, redraw }) {
@@ -107,7 +136,8 @@ export const satellite: Skin = {
       mosaics.wantHi = true;
       loadMosaic(4).then((hi) => { mosaics.hi = hi; redraw(); }).catch(() => {});
     }
-    const m = zt.k > 2.5 && mosaics.hi ? mosaics.hi : mosaics.lo;
+    if (!mosaics.lo) onLo = redraw;
+    const m = zt.k > 2.5 && mosaics.hi ? mosaics.hi : mosaics.lo ?? mosaics.today;
     if (!settled || !m) return false;
     const { w, h } = size;
     const img = reproject(m, size, fitFlat(size) * zt.k, (w / 2) * zt.k + zt.x, (h / 2) * zt.k + zt.y, fast ? 3 : 1, 1 + GRADE.saturation, GRADE.brightness);

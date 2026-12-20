@@ -147,7 +147,11 @@ Blue Marble photo, a detailed elevation band (ETOPO 2022) cut at the year's sea 
 land uplift pattern for 0-26 ka), the ice sheets (ICE-6G_C, then Beyer et al. 2020) and the vegetation (Beyer biomes). Where a biome
 differed from today, the land gets real satellite texture of that biome from the nearest present-day region where it grows:
 `scripts/build_paleo_textures.py` picks up to four clean 128 px windows of the z6 photo per biome (`paleo/tex/atlas.jpg` + `.json`,
-~140 KB), and the compositor mixes them with wavy, noise-shifted edges and keeps the photo's own relief shading on top. The data is not in git: `scripts/fetch_paleo.sh` downloads
+~140 KB), and the compositor mixes them with wavy, noise-shifted edges and keeps the photo's own relief shading on top.
+Tiles are composed in a small pool of Web Workers (`app/src/paleo/worker.ts` running `render.ts`; `index.ts` dispatches), which
+start decoding the data shortly after page load. The same script also writes `paleo/today/` (today's Earth, z0-4, plus a stitched
+`world3.jpg`) that the Satellite skin shows at once while its Esri imagery is still loading. Data layers (Political powers 16 MB,
+Language families) are fetched when switched on or in the background a few seconds after the first view, never before it. The data is not in git: `scripts/fetch_paleo.sh` downloads
 the sources (~2 GB) and `scripts/build_paleo.py` writes `app/public/paleo/` (~90 MB). The Pages workflow does both once and caches
 the result until either script changes (the texture atlas is rebuilt every run, about a minute); `.github/workflows/paleo-data.yml` builds it on branches and prints a character map per age
 (`scripts/check_paleo.mjs`) as a smoke test. Locally: `SRC=paleo-src scripts/fetch_paleo.sh && SRC=paleo-src python scripts/build_paleo.py`.
