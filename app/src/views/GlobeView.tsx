@@ -57,7 +57,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
     /** First build of each skin: the map stays covered (views/Loading.tsx) until its pieces are in. */
     const SKIN_STEPS: Record<SkinId, [string, string][]> = {
       satellite: [['map', 'Loading the globe'], ['skin', 'Adding satellite imagery']],
-      parchment: [['map', 'Loading the globe'], ['skin', 'Drawing coastlines, mountains and waves']],
+      parchment: [['map', 'Loading the globe'], ['data', 'Drawing coastlines and lakes'], ['skin', 'Adding mountains and waves']],
     };
     loading.show(`skin-${props.current.skin}`, SKIN_STEPS[props.current.skin]);
     map.once('load', () => SKINS.forEach((sk) => loading.done(`skin-${sk.id}`, 'map')));
@@ -70,7 +70,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
     const skinsAdded = new Set<SkinId>();
     /** Every skin the same way: once the earth is in (skins sit around it), fetch the skin's data the first time it is shown, add its layers. */
     const addSkin = (id: SkinId) => {
-      skinById(id).load();   // start the download at once, in parallel with the era earth
+      skinById(id).load().then(() => loading.done(`skin-${id}`, 'data'));   // start the download at once, in parallel with the era earth
       if (!earthReady || skinsAdded.has(id)) return;
       skinsAdded.add(id);
       skinById(id).load().then(() => { if (mapRef.current === map) skinById(id).addToGlobe(map, () => { if (id !== 'satellite') loading.done(`skin-${id}`, 'skin'); apply.current(); }); apply.current(); });

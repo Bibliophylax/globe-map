@@ -43,13 +43,19 @@ const get = (name: string) => {
   return p;
 };
 const done = new Map<string, FC>();
-let paleoTimer = 0;
+let paleoTimer = 0, paleoBusy = false, paleoWant = '';
 /** A slightly toned-down photo, the same on the globe (raster paint) and the map (reprojection), so data drawn on top still reads. */
 const PALEO_GRADE = { saturation: -0.15, brightness: 0.88 };
 let tmp: HTMLCanvasElement | null = null;
 let base: FC | null = null;
 let warmed = false;
 const PALEO_START = -18050;   // the Physical features timeline's start year (layers/physicalFeatures.ts)
+
+/** The drawn (Parchment) earth's first era: the loading screen lists it until the era file is in. */
+const eraLoading = (ready: boolean) => {
+  if (ready) { loading.done('era', 'coast'); loading.done('era', 'ice'); return; }
+  loading.show('era', [['coast', 'Adding sea level and coastlines'], ['ice', 'Adding ice sheets and vegetation']]);
+};
 
 export const earth = {
   /** set by the flat map: redraw when a new era arrives */
@@ -64,7 +70,7 @@ export const earth = {
     const i = idxOf(year);
     for (const j of [i, i - 1, i + 1]) {
       if (j < 0 || j >= slices.length || done.has(`s${j}`)) continue;
-      get(`s${j}`).then((fc) => { done.set(`s${j}`, fc); if (j === i) earth.onReady?.(); });
+      get(`s${j}`).then((fc) => { done.set(`s${j}`, fc); if (j === i) { eraLoading(true); earth.onReady?.(); } });
     }
     for (const k of [...cache.keys()]) if (k !== 'base' && Math.abs(+k.slice(1) - i) > 3) { cache.delete(k); done.delete(k); }   // keep only the neighbourhood in memory
   },
@@ -104,17 +110,30 @@ export const earth = {
     if (s.on && real) {   // new year: point the tiles at it (debounced while the timeline is scrubbed)
       const url = tileUrl(kaOf(s.year)), src = map.getSource('paleo') as unknown as { setTiles(t: string[]): void; _url?: string };
       loading.show('paleo', PALEO_STEPS, 20000);
+      // one year's tiles at a time: while they draw, a newer year only waits (the timeline playing would otherwise pile up work)
+      paleoWant = url;
+      const next = () => {
+        if (src._url === paleoWant) { paleoBusy = false; return; }
+        paleoBusy = true;
+        src._url = paleoWant; src.setTiles([paleoWant]);
+        const guard = window.setTimeout(() => { map.off('sourcedata', loaded); paleoBusy = false; next(); }, 4000);   // never wait forever (e.g. hidden layer)
+        const loaded = (e: { sourceId?: string }) => {
+          if (e.sourceId !== 'paleo' || !map.isSourceLoaded('paleo')) return;
+          map.off('sourcedata', loaded); clearTimeout(guard);
+          loading.done('paleo', 'light');
+          paleoTimer = window.setTimeout(next, 60);
+        };
+        map.on('sourcedata', loaded);
+      };
       clearTimeout(paleoTimer);
-      if (src._url !== url) paleoTimer = window.setTimeout(() => {
-        src._url = url; src.setTiles([url]);
-        if (!loading.isFinished('paleo')) map.once('idle', () => loading.done('paleo', 'light'));
-      }, src._url ? 120 : 0);
+      if (!paleoBusy) paleoTimer = window.setTimeout(next, src._url ? 120 : 0);
       map.setFilter('earth-lf', (s.year >= LANDFORM_START ? null : ['==', ['get', 'k'], 'm']) as never);
       map.setPaintProperty('earth-lf', 'text-color', s.palette.text);
       return;
     }
     if (!s.on) return;
     const i = idxOf(s.year), fc = done.get(`s${i}`);
+    eraLoading(!!fc);
     earth.ensure(s.year);
     const src = map.getSource('earth') as GeoJSONSource;
     if (fc && (src as unknown as { _era?: number })._era !== i) { src.setData(fc); (src as unknown as { _era?: number })._era = i; }
@@ -145,6 +164,7 @@ export const earth = {
     }
     earth.ensure(year);
     const fc = done.get(`s${idxOf(year)}`);
+    eraLoading(!!fc);
     const paint = (fs: FC['features'], fill: string, alpha: number) => {
       for (const f of fs) {
         ctx.beginPath(); path(f);
