@@ -6,8 +6,10 @@ type Msg = { id: number; ka: number; z: number; x: number; y: number } | { warm:
 
 self.onmessage = async (e: MessageEvent<Msg>) => {
   const m = e.data;
-  if ('warm' in m) {   // fetch and decode the data ahead of the first tile
-    await Promise.all([loadIndex(), loadTex(), ...m.warm.map((ka) => yearGrid(ka))]).catch(() => {});
+  if ('warm' in m) {   // fetch and decode the data ahead of the first tile, saying what is ready (the loading screen lists it)
+    const post = (stage: string) => (self as unknown as Worker).postMessage({ stage });
+    await loadIndex().then(() => post('sea')).catch(() => {});
+    await Promise.all([Promise.all(m.warm.map((ka) => yearGrid(ka))).then(() => post('ice')), loadTex().then(() => post('biomes'))]).catch(() => {});
     return;
   }
   try {

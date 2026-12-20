@@ -1,4 +1,5 @@
 import * as maplibregl from 'maplibre-gl';
+import { loading } from '../loading';
 import { kaOf, quantKa } from './render';
 
 /** Paleo Earth on the page: tiles are composed by a pool of Web Workers (paleo/worker.ts, paleo/render.ts), so the globe and the
@@ -16,7 +17,8 @@ function workers(): Worker[] {
   const n = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
   pool = Array.from({ length: n }, () => {
     const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<{ id: number; buf?: ArrayBuffer; error?: string }>) => {
+    w.onmessage = (e: MessageEvent<{ id: number; buf?: ArrayBuffer; error?: string; stage?: string }>) => {
+      if (e.data.stage) return loading.done('paleo', e.data.stage);
       const j = jobs.get(e.data.id);
       if (!j) return;
       jobs.delete(e.data.id);
@@ -38,6 +40,8 @@ export function tilePixels(ka: number, z: number, x: number, y: number): Promise
 }
 
 /** Starts the downloads (index, textures, the year's grids) in every worker before the first tile is asked for. */
+/** The loading screen's steps the first time Paleo Earth is shown ('light' is ticked once its first tiles are on screen). */
+export const PALEO_STEPS: [string, string][] = [['sea', 'Adding sea level'], ['ice', 'Adding ice sheets'], ['biomes', 'Adding biomes'], ['light', 'Lighting the relief']];
 export function warm(years: number[]) {
   const kas = [...new Set(years.map((y) => quantKa(kaOf(y))))];
   for (const w of workers()) w.postMessage({ warm: kas });

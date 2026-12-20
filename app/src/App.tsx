@@ -6,6 +6,7 @@ import { Controls } from './views/Controls';
 import { Dock } from './views/Dock';
 import { FlatView, type FlatHandle } from './views/FlatView';
 import { GlobeView, type GlobeHandle } from './views/GlobeView';
+import { Loading } from './views/Loading';
 import { TimeDock } from './views/TimeDock';
 import { Timeline } from './views/Timeline';
 
@@ -67,6 +68,7 @@ export default function App() {
     <div className="stage" data-time={!!time}>
       <GlobeView ref={globe} skin={skin} layers={layers} selected={active?.name ?? null} year={year} onPick={pick} />
       <FlatView ref={flat} skin={skin} layers={layers} selected={active?.name ?? null} year={year} onPick={pick} />
+      <Loading />
       <Controls mode={mode} busy={busy} skin={skin} layers={layers} onMode={goTo} onSkin={setSkin} onToggleLayer={toggle} />
       <div className="right-col">
         {info && <Dock info={info} onClose={() => setSel(null)} />}

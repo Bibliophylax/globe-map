@@ -8,7 +8,8 @@ import { LANDFORM_START } from '../data/landforms';
 import { drawRegionLabels, labelLayout, labelStyle, type LabelItem } from './labels';
 import type { Palette, SkinId } from '../skins';
 import { underData } from './order';
-import { kaOf, mosaicNow, registerProtocol, tileUrl, warm } from '../paleo';
+import { kaOf, mosaicNow, PALEO_STEPS, registerProtocol, tileUrl, warm } from '../paleo';
+import { loading } from '../loading';
 import { reproject } from '../skins/satellite';
 import { fitFlat, type ZoomState } from '../geo';
 
@@ -102,8 +103,12 @@ export const earth = {
     map.setLayoutProperty('paleo', 'visibility', s.on && real ? 'visible' : 'none');
     if (s.on && real) {   // new year: point the tiles at it (debounced while the timeline is scrubbed)
       const url = tileUrl(kaOf(s.year)), src = map.getSource('paleo') as unknown as { setTiles(t: string[]): void; _url?: string };
+      loading.show('paleo', PALEO_STEPS, 20000);
       clearTimeout(paleoTimer);
-      if (src._url !== url) paleoTimer = window.setTimeout(() => { src._url = url; src.setTiles([url]); }, src._url ? 120 : 0);
+      if (src._url !== url) paleoTimer = window.setTimeout(() => {
+        src._url = url; src.setTiles([url]);
+        if (!loading.isFinished('paleo')) map.once('idle', () => loading.done('paleo', 'light'));
+      }, src._url ? 120 : 0);
       map.setFilter('earth-lf', (s.year >= LANDFORM_START ? null : ['==', ['get', 'k'], 'm']) as never);
       map.setPaintProperty('earth-lf', 'text-color', s.palette.text);
       return;
@@ -125,8 +130,10 @@ export const earth = {
   drawFlat(ctx: CanvasRenderingContext2D, path: GeoPath<unknown, GeoPermissibleObjects>, p: Palette, year: number, projection: GeoProjection, size: Size, boxes: number[][], titles: boolean,
     real?: { zoom: ZoomState; fast: boolean; redraw(): void }) {
     if (real && titles) {   // Satellite: the realistic era Earth, reprojected from a Mercator mosaic (a finer one once zoomed in)
+      loading.show('paleo', PALEO_STEPS, 20000);
       const zt = real.zoom, m = mosaicNow(kaOf(year), zt.k > 2.5 ? 4 : 3, real.redraw);
       if (m) {
+        loading.done('paleo', 'light');
         const img = reproject(m, size, fitFlat(size) * zt.k, (size.w / 2) * zt.k + zt.x, (size.h / 2) * zt.k + zt.y, real.fast ? 3 : 1, 1 + PALEO_GRADE.saturation, PALEO_GRADE.brightness);
         const t = (tmp ??= document.createElement('canvas'));
         t.width = img.w; t.height = img.h;

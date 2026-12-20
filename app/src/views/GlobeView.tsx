@@ -7,6 +7,7 @@ import { LAYERS, ownsEarth, type LayerFlags } from '../layers';
 import { earth } from '../layers/earth';
 import { C, camera, type GlobeCamera } from '../lib';
 import { applySkin, paletteFor, SKINS, skinById, STYLE, type SkinId } from '../skins';
+import { loading } from '../loading';
 
 maplibregl.setWorkerUrl(workerUrl); // Vite dev pre-bundling moves maplibre away from its worker file
 
@@ -53,6 +54,14 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       camera.last = { center: [c.lng, c.lat], zoom: map.getZoom(), fov };
     });
 
+    /** First build of each skin: the map stays covered (views/Loading.tsx) until its pieces are in. */
+    const SKIN_STEPS: Record<SkinId, [string, string][]> = {
+      satellite: [['map', 'Loading the globe'], ['skin', 'Adding satellite imagery']],
+      parchment: [['map', 'Loading the globe'], ['skin', 'Drawing coastlines, mountains and waves']],
+    };
+    loading.show(`skin-${props.current.skin}`, SKIN_STEPS[props.current.skin]);
+    map.once('load', () => SKINS.forEach((sk) => loading.done(`skin-${sk.id}`, 'map')));
+    map.once('idle', () => loading.done('skin-satellite', 'skin'));   // satellite needs nothing more than its first tiles
     let ready = false, idle = false;
     const loaded = new Promise<void>((res) => map.once('load', () => ((ready = true), res())));
     map.once('idle', () => { idle = true; apply.current(); });
@@ -64,7 +73,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       skinById(id).load();   // start the download at once, in parallel with the era earth
       if (!earthReady || skinsAdded.has(id)) return;
       skinsAdded.add(id);
-      skinById(id).load().then(() => { if (mapRef.current === map) skinById(id).addToGlobe(map, () => apply.current()); apply.current(); });
+      skinById(id).load().then(() => { if (mapRef.current === map) skinById(id).addToGlobe(map, () => { if (id !== 'satellite') loading.done(`skin-${id}`, 'skin'); apply.current(); }); apply.current(); });
     };
     /** Data layers are fetched when first switched on (or in the background once the view is up), so they never slow the first view. */
     const wanted = new Set<string>();
@@ -82,6 +91,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       for (const l of LAYERS) if (props.current.layers[l.id]) loadLayer(l);
       if (!ready) return;
       const p = props.current;
+      loading.show(`skin-${p.skin}`, SKIN_STEPS[p.skin]);   // switched to a skin that is not built yet
       const dim = LAYERS.some((l) => p.layers[l.id]), timed = ownsEarth(p.layers);
       for (const sk of SKINS) if (sk.id === p.skin || idle) addSkin(sk.id);   // the other skins are prepared once the first view is up, so switching is instant
       applySkin(map, p.skin, { dim, timed });
