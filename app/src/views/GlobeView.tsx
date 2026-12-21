@@ -78,7 +78,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
     const whenDrawn = (id: SkinId) => {
       if (!skinsReady.has(id) || drawing.has(id) || loading.isFinished(`skin-${id}`)) return;
       drawing.add(id);
-      map.once('idle', () => { drawing.delete(id); if (props.current.skin === id) loading.done(`skin-${id}`, 'skin'); else whenDrawn(id); });
+      map.once('idle', () => { drawing.delete(id); if (props.current.skin === id) loading.done(`skin-${id}`, 'skin'); });   // switched away: apply asks again when it is back
     };
     /** Data layers are fetched when first switched on (or in the background once the view is up), so they never slow the first view. */
     const wanted = new Set<string>();
