@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.globe-map.example/rights.schema.json",
+  "title": "Rights",
+  "description": "Rights determination for a record or item. Fields are signed off by ip-legal-crypto; host_allowed gates whether we may store/serve full content.",
+  "type": "object",
+  "required": ["rights_statement", "basis", "determined_by", "determined_at", "host_allowed"],
+  "properties": {
+    "rights_statement": { "type": "string", "format": "uri", "pattern": "^https?://rightsstatements\\.org/vocab/[A-Za-z-]+/1\\.0/$", "description": "RightsStatements.org URI." },
+    "licence": { "type": "string", "format": "uri", "description": "Licence or public-domain tool URI (Creative Commons, CC0, PDM, ...)." },
+    "basis": { "enum": ["public_domain_age", "public_domain_government", "public_domain_no_copyright_antiquity", "open_licence", "publisher_oa_licence", "permission", "copyrighted_metadata_only", "unknown"] },
+    "jurisdiction": { "type": "string", "pattern": "^([A-Z]{2}(-[A-Z0-9]{1,3})?|INTL)$", "description": "ISO 3166-1/-2 code of the law applied, or INTL." },
+    "determined_by": { "type": "string", "minLength": 1, "description": "Rule id or person, e.g. rule:life+70-eu@1 or user:legal." },
+    "determined_at": { "$ref": "common.schema.json#/$defs/datetime" },
+    "evidence_url": { "$ref": "common.schema.json#/$defs/uri" },
+    "host_allowed": { "type": "boolean", "description": "true = we may store and serve full content; false = metadata and link-out only." },
+    "review_status": { "enum": ["auto", "needs_review", "legal_signed_off"], "default": "needs_review" },
+    "note": { "type": "string" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "host_allowed": { "const": true } }, "required": ["host_allowed"] },
+      "then": { "required": ["evidence_url"] }
+    }
+  ]
+}

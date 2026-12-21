@@ -1,0 +1,111 @@
+{
+  "_comment": "ILLUSTRATIVE record: library, shelfmark and manifest URL are placeholders (example.org); LCSH id not verified.",
+  "agents": [
+    {
+      "id": "agt_01J9ZK3M4N5P6Q7R8S9T0VWY04",
+      "agent_type": "organization",
+      "pref_label": "Example University Library",
+      "ids": {}
+    }
+  ],
+  "places": [
+    {
+      "id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWY05",
+      "pref_label": "Paris",
+      "kind": "settlement",
+      "geometry": { "type": "Point", "coordinates": [2.3522, 48.8566] },
+      "uncertainty_radius_m": 5000,
+      "ids": { "wikidata": "Q90", "geonames": "2988507" },
+      "reconciliation": { "status": "matched", "confidence": 0.99 }
+    }
+  ],
+  "work": {
+    "id": "wrk_01J9ZK3M4N5P6Q7R8S9T0VWY01",
+    "work_type": "manuscript",
+    "title": "Psalterium (illustrated psalter)",
+    "titles": [ { "value": "Psalterium", "lang": "lat", "script": "Latn", "kind": "original" } ],
+    "languages": ["lat"],
+    "scripts": ["Latn"],
+    "subjects": [
+      { "scheme": "lcsh", "id": "sh85108186", "label": "Psalters", "labels": { "en": "Psalters", "la": "Psalteria", "fr": "Psautiers" } }
+    ],
+    "identifiers": [ { "scheme": "shelfmark", "value": "MS. Example 12" } ],
+    "places": [
+      { "role": "created_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWY05", "label": "Paris",
+        "geometry": { "type": "Point", "coordinates": [2.3522, 48.8566] },
+        "uncertainty_radius_m": 5000, "precision": "settlement", "certainty": "probable",
+        "note": "Localised on palaeographic and decorative grounds." }
+    ],
+    "time": [
+      { "role": "created", "edtf": "1250/1299", "start_year": 1250, "end_year": 1299,
+        "precision": "century", "certainty": "approximate", "period_label": "Late 13th century" }
+    ],
+    "provenance": [
+      {
+        "source_id": "src_example-iiif", "source_record_id": "https://iiif.example.org/manifests/ms-example-12/manifest.json",
+        "retrieved_at": "2026-12-02T10:30:00Z", "harvest_run_id": "01J9ZK3M4N5P6Q7R8S9T0VW001",
+        "raw_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "edition": {
+    "id": "edt_01J9ZK3M4N5P6Q7R8S9T0VWY02",
+    "work_id": "wrk_01J9ZK3M4N5P6Q7R8S9T0VWY01",
+    "title": "Psalterium, MS. Example 12",
+    "carrier": "manuscript",
+    "languages": ["lat"],
+    "places": [
+      { "role": "created_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWY05", "precision": "settlement", "certainty": "probable" }
+    ],
+    "time": [
+      { "role": "created", "edtf": "1250/1299", "start_year": 1250, "end_year": 1299, "precision": "century", "certainty": "approximate" }
+    ],
+    "provenance": [
+      {
+        "source_id": "src_example-iiif", "source_record_id": "https://iiif.example.org/manifests/ms-example-12/manifest.json",
+        "retrieved_at": "2026-12-02T10:30:00Z", "harvest_run_id": "01J9ZK3M4N5P6Q7R8S9T0VW001",
+        "raw_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "item": {
+    "id": "itm_01J9ZK3M4N5P6Q7R8S9T0VWY03",
+    "edition_id": "edt_01J9ZK3M4N5P6Q7R8S9T0VWY02",
+    "item_type": "iiif_manifest",
+    "identifiers": [
+      { "scheme": "iiif_manifest", "value": "https://iiif.example.org/manifests/ms-example-12/manifest.json" },
+      { "scheme": "shelfmark", "value": "MS. Example 12" }
+    ],
+    "access_url": "https://library.example.org/manuscripts/ms-example-12",
+    "iiif_manifest_url": "https://iiif.example.org/manifests/ms-example-12/manifest.json",
+    "holding": { "agent_id": "agt_01J9ZK3M4N5P6Q7R8S9T0VWY04", "shelfmark": "MS. Example 12", "extent": "198 folios" },
+    "hosting": { "hosted": false },
+    "rights": {
+      "rights_statement": "http://rightsstatements.org/vocab/NoC-OKLR/1.0/",
+      "licence": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "basis": "public_domain_age",
+      "jurisdiction": "INTL",
+      "determined_by": "rule:pre-1800-manuscript@1",
+      "determined_at": "2026-12-02T11:00:00Z",
+      "evidence_url": "https://library.example.org/terms/reuse",
+      "host_allowed": false,
+      "review_status": "needs_review",
+      "note": "Work is public domain; we reference the library's IIIF manifest and do not copy images unless the holder's terms allow."
+    },
+    "places": [
+      { "role": "held_at", "label": "Example city", "geometry": { "type": "Point", "coordinates": [0.0, 51.5] }, "precision": "settlement", "certainty": "certain" },
+      { "role": "created_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWY05", "precision": "settlement", "certainty": "probable" }
+    ],
+    "time": [
+      { "role": "created", "edtf": "1250/1299", "start_year": 1250, "end_year": 1299, "precision": "century", "certainty": "approximate" },
+      { "role": "digitized", "edtf": "2019", "start_year": 2019, "end_year": 2019, "precision": "year", "certainty": "certain" }
+    ],
+    "provenance": [
+      {
+        "source_id": "src_example-iiif", "source_record_id": "https://iiif.example.org/manifests/ms-example-12/manifest.json",
+        "retrieved_at": "2026-12-02T10:30:00Z", "harvest_run_id": "01J9ZK3M4N5P6Q7R8S9T0VW001",
+        "raw_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  }
+}

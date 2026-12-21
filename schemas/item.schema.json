@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.globe-map.example/item.schema.json",
+  "title": "Item",
+  "description": "A specific copy: a physical object (tablet, codex), or a digital file/manifest (IIIF manifest, PDF, scan). Carries the rights determination that gates hosting.",
+  "type": "object",
+  "required": ["id", "edition_id", "item_type", "rights", "places", "time", "provenance"],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/id_item" },
+    "edition_id": { "$ref": "common.schema.json#/$defs/id_edition" },
+    "item_type": { "enum": ["physical_object", "iiif_manifest", "pdf", "page_images", "epub", "html", "plain_text", "tei_xml", "atf_text", "other"] },
+    "title": { "type": "string" },
+    "identifiers": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/identifier" } },
+    "access_url": { "$ref": "common.schema.json#/$defs/uri", "description": "Canonical landing page or file URL at the source." },
+    "iiif_manifest_url": { "$ref": "common.schema.json#/$defs/uri" },
+    "holding": {
+      "type": "object",
+      "properties": {
+        "agent_id": { "$ref": "common.schema.json#/$defs/id_agent", "description": "Holding institution." },
+        "shelfmark": { "type": "string" },
+        "extent": { "type": "string" }
+      }
+    },
+    "hosting": {
+      "type": "object",
+      "description": "Only meaningful when rights.host_allowed is true.",
+      "properties": {
+        "hosted": { "type": "boolean" },
+        "storage_uri": { "$ref": "common.schema.json#/$defs/uri" },
+        "content_sha256": { "$ref": "common.schema.json#/$defs/sha256" },
+        "format": { "type": "string", "description": "IANA media type." }
+      }
+    },
+    "rights": { "$ref": "rights.schema.json" },
+    "places": { "type": "array", "minItems": 1, "items": { "$ref": "place.schema.json#/$defs/place_assertion" } },
+    "time": { "type": "array", "minItems": 1, "items": { "$ref": "timespan.schema.json" } },
+    "provenance": { "type": "array", "minItems": 1, "items": { "$ref": "provenance.schema.json" } },
+    "note": { "type": "string" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "hosting": { "properties": { "hosted": { "const": true } }, "required": ["hosted"] } }, "required": ["hosting"] },
+      "then": { "properties": { "rights": { "properties": { "host_allowed": { "const": true } } } } }
+    }
+  ]
+}

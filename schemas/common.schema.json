@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.globe-map.example/common.schema.json",
+  "title": "Shared definitions",
+  "description": "Typed ULID identifiers, language/script codes, authority IDs, identifiers, GeoJSON geometry.",
+  "$defs": {
+    "id_work":       { "type": "string", "pattern": "^wrk_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "id_expression": { "type": "string", "pattern": "^exp_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "id_edition":    { "type": "string", "pattern": "^edt_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "id_item":       { "type": "string", "pattern": "^itm_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "id_agent":      { "type": "string", "pattern": "^agt_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "id_place":      { "type": "string", "pattern": "^plc_[0-9A-HJKMNP-TV-Z]{26}$" },
+    "id_source":     { "type": "string", "pattern": "^src_[a-z0-9][a-z0-9_-]{1,40}$", "description": "Human-readable slug from the source registry, e.g. src_cdli." },
+    "lang":   { "type": "string", "pattern": "^[a-z]{3}$", "description": "ISO 639-3 language code (e.g. akk, sux, lat, eng)." },
+    "script": { "type": "string", "pattern": "^[A-Z][a-z]{3}$", "description": "ISO 15924 script code (e.g. Xsux, Latn, Grek)." },
+    "uri": { "type": "string", "format": "uri" },
+    "datetime": { "type": "string", "format": "date-time" },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "lang_string": {
+      "type": "object",
+      "required": ["value", "lang"],
+      "properties": {
+        "value": { "type": "string", "minLength": 1 },
+        "lang": { "$ref": "#/$defs/lang" },
+        "script": { "$ref": "#/$defs/script" },
+        "kind": { "enum": ["preferred", "alternate", "transliterated", "translated", "original"] }
+      }
+    },
+    "authority_ids": {
+      "type": "object",
+      "description": "Authority identifiers, bare (no URL prefix). Unknown keys allowed as strings.",
+      "properties": {
+        "wikidata": { "type": "string", "pattern": "^Q[0-9]+$" },
+        "viaf":     { "type": "string", "pattern": "^[0-9]+$" },
+        "isni":     { "type": "string", "pattern": "^[0-9]{15}[0-9X]$" },
+        "orcid":    { "type": "string", "pattern": "^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$" },
+        "lcnaf":    { "type": "string", "pattern": "^(n|nb|no|nr|ns|sh|sj)[0-9]+$" },
+        "geonames": { "type": "string", "pattern": "^[0-9]+$" },
+        "pleiades": { "type": "string", "pattern": "^[0-9]+$" },
+        "tgn":      { "type": "string", "pattern": "^[0-9]+$" },
+        "periodo":  { "type": "string", "pattern": "^p0[0-9a-z]+$", "description": "PeriodO period id with dataset prefix, e.g. p0abcde/p0fghij." },
+        "fast":     { "type": "string", "pattern": "^[0-9]+$" }
+      },
+      "additionalProperties": { "type": "string" }
+    },
+    "identifier": {
+      "type": "object",
+      "required": ["scheme", "value"],
+      "properties": {
+        "scheme": {
+          "enum": ["doi", "isbn", "issn", "oclc", "lccn", "arxiv", "cdli", "oracc", "gutenberg", "bhl",
+                   "openalex", "iiif_manifest", "handle", "ark", "urn", "shelfmark", "wikidata", "viaf", "other"]
+        },
+        "value": { "type": "string", "minLength": 1 },
+        "normalized": { "type": "string", "description": "Canonical form used for matching (lower-case DOI, ISBN-13 no hyphens, etc.)." }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "required": ["scheme", "label"],
+      "properties": {
+        "scheme": { "enum": ["lcsh", "fast", "wikidata", "ddc", "udc", "periodo", "local"] },
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "labels": { "type": "object", "description": "Multilingual labels keyed by ISO 639-1/-3 code.", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "geometry": {
+      "description": "GeoJSON (RFC 7946) geometry, WGS84, [lon, lat].",
+      "oneOf": [
+        {
+          "type": "object", "required": ["type", "coordinates"],
+          "properties": {
+            "type": { "const": "Point" },
+            "coordinates": { "type": "array", "minItems": 2, "maxItems": 3, "items": { "type": "number" } }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "coordinates"],
+          "properties": {
+            "type": { "const": "Polygon" },
+            "coordinates": {
+              "type": "array", "minItems": 1,
+              "items": { "type": "array", "minItems": 4, "items": { "type": "array", "minItems": 2, "maxItems": 3, "items": { "type": "number" } } }
+            }
+          }
+        },
+        {
+          "type": "object", "required": ["type", "coordinates"],
+          "properties": {
+            "type": { "const": "MultiPolygon" },
+            "coordinates": {
+              "type": "array", "minItems": 1,
+              "items": { "type": "array", "minItems": 1,
+                "items": { "type": "array", "minItems": 4, "items": { "type": "array", "minItems": 2, "maxItems": 3, "items": { "type": "number" } } } }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

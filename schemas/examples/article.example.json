@@ -1,0 +1,119 @@
+{
+  "_comment": "Bibliographic facts follow Maxwell 1865 (Phil. Trans. 155); IDs not verified against live authorities, so reconciliation is marked needs_review. Hashes and run IDs are placeholders.",
+  "agents": [
+    {
+      "id": "agt_01J9ZK3M4N5P6Q7R8S9T0VWZ04",
+      "agent_type": "person",
+      "pref_label": "Maxwell, James Clerk, 1831-1879",
+      "labels": [ { "value": "James Clerk Maxwell", "lang": "eng", "script": "Latn", "kind": "alternate" } ],
+      "birth": { "role": "valid", "edtf": "1831-06-13", "start_year": 1831, "end_year": 1831, "precision": "day", "certainty": "certain" },
+      "death": { "role": "valid", "edtf": "1879-11-05", "start_year": 1879, "end_year": 1879, "precision": "day", "certainty": "certain" },
+      "ids": { "wikidata": "Q9095" },
+      "reconciliation": { "status": "probable", "confidence": 0.9 }
+    },
+    {
+      "id": "agt_01J9ZK3M4N5P6Q7R8S9T0VWZ07",
+      "agent_type": "organization",
+      "pref_label": "Royal Society (Great Britain)",
+      "ids": {}
+    }
+  ],
+  "places": [
+    {
+      "id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWZ05",
+      "pref_label": "London",
+      "kind": "settlement",
+      "geometry": { "type": "Point", "coordinates": [-0.1276, 51.5072] },
+      "uncertainty_radius_m": 5000,
+      "ids": { "wikidata": "Q84", "geonames": "2643743" },
+      "reconciliation": { "status": "matched", "confidence": 0.99 }
+    }
+  ],
+  "work": {
+    "id": "wrk_01J9ZK3M4N5P6Q7R8S9T0VWZ01",
+    "work_type": "article",
+    "title": "A dynamical theory of the electromagnetic field",
+    "titles": [ { "value": "A dynamical theory of the electromagnetic field", "lang": "eng", "script": "Latn", "kind": "original" } ],
+    "creators": [ { "agent_id": "agt_01J9ZK3M4N5P6Q7R8S9T0VWZ04", "role": "aut", "label": "Maxwell, James Clerk", "attribution": "certain" } ],
+    "languages": ["eng"],
+    "scripts": ["Latn"],
+    "subjects": [
+      { "scheme": "lcsh", "label": "Electromagnetic theory" },
+      { "scheme": "wikidata", "id": "Q11406", "label": "electromagnetism", "labels": { "en": "electromagnetism", "de": "Elektromagnetismus", "fr": "electromagnetisme" } }
+    ],
+    "identifiers": [ { "scheme": "doi", "value": "10.1098/rstl.1865.0008", "normalized": "10.1098/rstl.1865.0008" } ],
+    "places": [
+      { "role": "published_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWZ05", "label": "London",
+        "geometry": { "type": "Point", "coordinates": [-0.1276, 51.5072] }, "uncertainty_radius_m": 5000, "precision": "settlement", "certainty": "certain" }
+    ],
+    "time": [
+      { "role": "published", "edtf": "1865", "start_year": 1865, "end_year": 1865, "precision": "year", "certainty": "certain" },
+      { "role": "covered", "edtf": "1865", "start_year": 1865, "end_year": 1865, "precision": "year", "certainty": "inferred" }
+    ],
+    "provenance": [
+      {
+        "source_id": "src_crossref", "source_record_id": "10.1098/rstl.1865.0008",
+        "retrieved_at": "2026-12-03T12:00:00Z", "harvest_run_id": "01J9ZK3M4N5P6Q7R8S9T0VW002",
+        "raw_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "source_url": "https://api.crossref.org/works/10.1098/rstl.1865.0008"
+      }
+    ]
+  },
+  "edition": {
+    "id": "edt_01J9ZK3M4N5P6Q7R8S9T0VWZ02",
+    "work_id": "wrk_01J9ZK3M4N5P6Q7R8S9T0VWZ01",
+    "title": "A dynamical theory of the electromagnetic field",
+    "publisher_agent_ids": ["agt_01J9ZK3M4N5P6Q7R8S9T0VWZ07"],
+    "container": { "title": "Philosophical Transactions of the Royal Society of London", "volume": "155", "pages": "459-512" },
+    "carrier": "print",
+    "identifiers": [ { "scheme": "doi", "value": "10.1098/rstl.1865.0008", "normalized": "10.1098/rstl.1865.0008" } ],
+    "languages": ["eng"],
+    "places": [
+      { "role": "published_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWZ05", "precision": "settlement", "certainty": "certain" }
+    ],
+    "time": [
+      { "role": "published", "edtf": "1865", "start_year": 1865, "end_year": 1865, "precision": "year", "certainty": "certain" }
+    ],
+    "provenance": [
+      {
+        "source_id": "src_crossref", "source_record_id": "10.1098/rstl.1865.0008",
+        "retrieved_at": "2026-12-03T12:00:00Z", "harvest_run_id": "01J9ZK3M4N5P6Q7R8S9T0VW002",
+        "raw_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  },
+  "item": {
+    "id": "itm_01J9ZK3M4N5P6Q7R8S9T0VWZ03",
+    "edition_id": "edt_01J9ZK3M4N5P6Q7R8S9T0VWZ02",
+    "item_type": "pdf",
+    "identifiers": [ { "scheme": "doi", "value": "10.1098/rstl.1865.0008" } ],
+    "access_url": "https://doi.org/10.1098/rstl.1865.0008",
+    "hosting": { "hosted": false },
+    "rights": {
+      "rights_statement": "http://rightsstatements.org/vocab/NoC-US/1.0/",
+      "licence": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "basis": "public_domain_age",
+      "jurisdiction": "GB",
+      "determined_by": "rule:author-death-plus-70@1",
+      "determined_at": "2026-12-03T12:30:00Z",
+      "evidence_url": "https://www.wikidata.org/wiki/Q9095",
+      "host_allowed": true,
+      "review_status": "needs_review",
+      "note": "Author died 1879. Typographic-edition rights of the publisher to be confirmed by legal before mirroring the PDF; until then link out."
+    },
+    "places": [
+      { "role": "published_at", "place_id": "plc_01J9ZK3M4N5P6Q7R8S9T0VWZ05", "precision": "settlement", "certainty": "certain" },
+      { "role": "held_at", "label": "Publisher server (royalsocietypublishing.org)", "certainty": "unknown" }
+    ],
+    "time": [
+      { "role": "published", "edtf": "1865", "start_year": 1865, "end_year": 1865, "precision": "year", "certainty": "certain" }
+    ],
+    "provenance": [
+      {
+        "source_id": "src_crossref", "source_record_id": "10.1098/rstl.1865.0008",
+        "retrieved_at": "2026-12-03T12:00:00Z", "harvest_run_id": "01J9ZK3M4N5P6Q7R8S9T0VW002",
+        "raw_payload_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ]
+  }
+}
