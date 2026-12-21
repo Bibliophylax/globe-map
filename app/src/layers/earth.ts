@@ -70,7 +70,7 @@ export const earth = {
     const i = idxOf(year);
     for (const j of [i, i - 1, i + 1]) {
       if (j < 0 || j >= slices.length || done.has(`s${j}`)) continue;
-      get(`s${j}`).then((fc) => { done.set(`s${j}`, fc); if (j === i) { eraLoading(true); earth.onReady?.(); } });
+      get(`s${j}`).then((fc) => { done.set(`s${j}`, fc); if (j === i) earth.onReady?.(); });
     }
     for (const k of [...cache.keys()]) if (k !== 'base' && Math.abs(+k.slice(1) - i) > 3) { cache.delete(k); done.delete(k); }   // keep only the neighbourhood in memory
   },
@@ -133,7 +133,7 @@ export const earth = {
     }
     if (!s.on) return;
     const i = idxOf(s.year), fc = done.get(`s${i}`);
-    eraLoading(!!fc);
+    if (!fc) eraLoading(false); else if (!loading.isFinished('era')) map.once('idle', () => eraLoading(true));   // ticked once the era is drawn
     earth.ensure(s.year);
     const src = map.getSource('earth') as GeoJSONSource;
     if (fc && (src as unknown as { _era?: number })._era !== i) { src.setData(fc); (src as unknown as { _era?: number })._era = i; }

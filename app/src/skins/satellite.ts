@@ -92,6 +92,7 @@ export function reproject(m: Mosaic, size: Size, S: number, tx: number, ty: numb
 const PALETTE: Palette = { sea: '#0e2a47', land: '#5d7249', ink: 'rgba(255,255,255,.55)', border: 'rgba(255,255,255,.4)', graticule: 'rgba(255,255,255,.1)', text: '#ffffff', halo: 'rgba(6,12,22,.85)', seaLabel: '#9fc4e8' };
 /** Imagery grade (the dimmed basemap): the same numbers on the globe (raster paint) and the map (reproject). */
 const GRADE = { saturation: -0.5, brightness: 0.62, contrast: 0.12 };
+const PALEO_SEA = '#0c233d';   // Paleo Earth's deep sea (paleo/render.ts) as graded on the globe: shown where era tiles are still loading
 const mosaics: { today?: Mosaic; lo?: Mosaic; hi?: Mosaic; wantHi?: boolean } = {};
 let tmp: HTMLCanvasElement | null = null;
 let loading: Promise<void> | null = null;
@@ -121,8 +122,10 @@ export const satellite: Skin = {
     loadMosaic(3).then((m) => { mosaics.lo = m; onLo?.(); }),
   ]).catch(() => {})),
   addToGlobe: (_map, onReady) => onReady(),
-  setGlobe(map, { palette: p }) {
-    map.setPaintProperty('satellite-bg', 'background-color', p.sea);
+  /** Under Paleo Earth (timed) today's photos are hidden: no download, and no modern land showing through while era tiles load. */
+  setGlobe(map, { on, timed, palette: p }) {
+    map.setPaintProperty('satellite-bg', 'background-color', timed ? PALEO_SEA : p.sea);
+    if (on) for (const id of ['satellite-today', 'satellite-imagery']) map.setLayoutProperty(id, 'visibility', timed ? 'none' : 'visible');
     for (const id of ['satellite-today', 'satellite-imagery']) {
       map.setPaintProperty(id, 'raster-saturation', GRADE.saturation);
       map.setPaintProperty(id, 'raster-brightness-max', GRADE.brightness);

@@ -57,23 +57,28 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
     /** First build of each skin: the map stays covered (views/Loading.tsx) until its pieces are in. */
     const SKIN_STEPS: Record<SkinId, [string, string][]> = {
       satellite: [['map', 'Loading the globe'], ['skin', 'Adding satellite imagery']],
-      parchment: [['map', 'Loading the globe'], ['data', 'Drawing coastlines and lakes'], ['skin', 'Adding mountains and waves']],
+      parchment: [['map', 'Loading the globe'], ['data', 'Drawing coastlines and lakes'], ['skin', 'Adding mountains, waves and borders']],
     };
     loading.show(`skin-${props.current.skin}`, SKIN_STEPS[props.current.skin]);
     map.once('load', () => SKINS.forEach((sk) => loading.done(`skin-${sk.id}`, 'map')));
-    map.once('idle', () => loading.done('skin-satellite', 'skin'));   // satellite needs nothing more than its first tiles
     let ready = false, idle = false;
     const loaded = new Promise<void>((res) => map.once('load', () => ((ready = true), res())));
     map.once('idle', () => { idle = true; apply.current(); });
     const added = new Set<string>();
     let earthReady = false;
-    const skinsAdded = new Set<SkinId>();
+    const skinsAdded = new Set<SkinId>(), skinsReady = new Set<SkinId>(), drawing = new Set<SkinId>();
     /** Every skin the same way: once the earth is in (skins sit around it), fetch the skin's data the first time it is shown, add its layers. */
     const addSkin = (id: SkinId) => {
       skinById(id).load().then(() => loading.done(`skin-${id}`, 'data'));   // start the download at once, in parallel with the era earth
       if (!earthReady || skinsAdded.has(id)) return;
       skinsAdded.add(id);
-      skinById(id).load().then(() => { if (mapRef.current === map) skinById(id).addToGlobe(map, () => { if (id !== 'satellite') loading.done(`skin-${id}`, 'skin'); apply.current(); }); apply.current(); });
+      skinById(id).load().then(() => { if (mapRef.current === map) skinById(id).addToGlobe(map, () => { skinsReady.add(id); apply.current(); }); apply.current(); });
+    };
+    /** A skin's last step is ticked only once it is on screen and the map is idle: every tile drawn (basemap land and borders included), fades over. */
+    const whenDrawn = (id: SkinId) => {
+      if (!skinsReady.has(id) || drawing.has(id) || loading.isFinished(`skin-${id}`)) return;
+      drawing.add(id);
+      map.once('idle', () => { drawing.delete(id); if (props.current.skin === id) loading.done(`skin-${id}`, 'skin'); else whenDrawn(id); });
     };
     /** Data layers are fetched when first switched on (or in the background once the view is up), so they never slow the first view. */
     const wanted = new Set<string>();
@@ -95,6 +100,7 @@ export function GlobeView({ ref, skin, layers, selected, year, onPick }: Props) 
       const dim = LAYERS.some((l) => p.layers[l.id]), timed = ownsEarth(p.layers);
       for (const sk of SKINS) if (sk.id === p.skin || idle) addSkin(sk.id);   // the other skins are prepared once the first view is up, so switching is instant
       applySkin(map, p.skin, { dim, timed });
+      whenDrawn(p.skin);
       if (earthReady) earth.setGlobe(map, { on: timed, palette: paletteFor(p.skin), year: p.year, skin: p.skin });
       for (const l of LAYERS) if (added.has(l.id)) l.setGlobe(map, { on: !!p.layers[l.id], palette: paletteFor(p.skin), selected: p.selected, year: p.year });
     };
